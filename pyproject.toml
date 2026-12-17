@@ -1,0 +1,9 @@
+[project]
+name = "sim"
+version = "0.1.0"
+description = "3D open-ended artificial-life sandbox with evolvable neural networks"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.26"]
+
+[tool.uv]
+package = false

@@ -1,0 +1,181 @@
+"""The open-ended ecosystem: the life cycle that ties everything together.
+
+Each tick:
+    senses  -> inputs for every living swimmer        (senses.py)
+    brains  -> motor commands                         (brain.py)
+    world   -> movement, eating, energy, starvation   (world.py)
+    ecology -> old age, births, random newcomers      (this file)
+
+There is no fitness function and there are no generations. A swimmer with
+enough energy (and old enough) gives part of it to a child whose genome is a
+mutated copy of its own (genome.py). Running a brain costs energy per neuron
+and per connection, so network size is under selection too.
+"""
+
+import json
+
+import numpy as np
+
+from .brain import Brains
+from .config import SimConfig, from_dict, to_dict
+from .genome import GenomeBank
+from .senses import Senses
+from .world import MOTORS, World
+
+SAMPLE_EVERY = 50
+
+
+class Ecosystem:
+    def __init__(self, cfg: SimConfig):
+        self.cfg = cfg
+        N = cfg.ecology.capacity
+        self.rng = np.random.default_rng(cfg.seed)
+        self.world = World(cfg.world, N, self.rng)
+        self.senses = Senses(cfg.senses, N)
+        self.genomes = GenomeBank(N, self.senses.dim, len(MOTORS), cfg.brain, cfg.seed)
+        self.brains = Brains(self.genomes, cfg.brain)
+
+        self.uid = np.full(N, -1, np.int64)          # unique id per individual (slots get reused)
+        self.parent_uid = np.full(N, -1, np.int64)
+        self.generation = np.zeros(N, np.int64)      # births since a random ancestor
+        self.offspring = np.zeros(N, np.int64)       # children born to this individual so far
+        self.n_neurons = np.zeros(N, np.int64)
+        self.n_conns = np.zeros(N, np.int64)
+        self.next_uid = 0
+        self.births = self.starved = self.died_old = self.newcomers = 0
+        self.history = {k: [] for k in ("population", "mean generation", "food/agent/1k",
+                                        "mean neurons", "mean connections")}
+        self._food = self._agent_ticks = 0
+        self._spawn_newcomers(min(cfg.ecology.initial, N))
+
+    # ---------------------------------------------------------------- life cycle
+    def _register(self, idx, parents=None):
+        """Bookkeeping for new individuals, then build their brains."""
+        n = idx.size
+        self.uid[idx] = np.arange(self.next_uid, self.next_uid + n)
+        self.next_uid += n
+        self.parent_uid[idx] = -1 if parents is None else self.uid[parents]
+        self.generation[idx] = 0 if parents is None else self.generation[parents] + 1
+        self.offspring[idx] = 0
+        self.n_neurons[idx], self.n_conns[idx] = self.genomes.counts(idx)
+        self.brains.install(idx)
+        self.world.color[idx] = self.genomes.colors(idx)
+
+    def _spawn_newcomers(self, n):
+        free = np.flatnonzero(~self.world.alive)[:n]
+        if free.size == 0:
+            return
+        self.genomes.randomize(free, self.rng)
+        self.world.spawn(free)
+        self._register(free)
+        self.newcomers += free.size
+
+    def _reproduce(self):
+        w, e, rng = self.world, self.cfg.ecology, self.rng
+        ready = np.flatnonzero(w.alive & (w.energy >= e.repro_energy) & (w.age >= e.min_age))
+        free = np.flatnonzero(~w.alive)
+        k = min(ready.size, free.size)
+        if k == 0:
+            return
+        parents = rng.permutation(ready)[:k]
+        kids = free[:k]
+        w.energy[parents] -= e.child_energy
+        self.genomes.inherit(kids, parents, self.cfg.mutation, rng)
+        w.spawn(kids, pos=w.pos[parents] + rng.normal(0, 1.5, (k, 3)), energy=e.child_energy)
+        self._register(kids, parents)
+        self.offspring[parents] += 1                 # parents are distinct, so no double counting
+        self.births += k
+
+    def step(self):
+        w, e = self.world, self.cfg.ecology
+        obs = self.senses.observe(w)
+        motors = self.brains.think(obs, w.alive)
+        upkeep = e.neuron_cost * self.n_neurons + e.connection_cost * self.n_conns
+        ate, starved = w.step(motors, upkeep)
+        old = w.alive & (w.age > e.max_age)
+        w.kill(old)
+        self.starved += int(starved.sum())
+        self.died_old += int(old.sum())
+        self._food += int(ate.sum())
+        self._agent_ticks += int(w.alive.sum())
+
+        self._reproduce()
+        pop = int(w.alive.sum())
+        if pop < e.min_population:
+            self._spawn_newcomers(e.min_population - pop)
+        if w.tick % SAMPLE_EVERY == 0:
+            self._sample()
+
+    def _sample(self):
+        al = self.world.alive
+        any_ = al.any()
+        h = self.history
+        h["population"].append(int(al.sum()))
+        h["mean generation"].append(round(float(self.generation[al].mean()), 2) if any_ else 0)
+        h["food/agent/1k"].append(round(1000 * self._food / max(self._agent_ticks, 1), 2))
+        h["mean neurons"].append(round(float(self.n_neurons[al].mean()), 2) if any_ else 0)
+        h["mean connections"].append(round(float(self.n_conns[al].mean()), 1) if any_ else 0)
+        self._food = self._agent_ticks = 0
+        for v in h.values():
+            del v[:-600]
+
+    # ---------------------------------------------------------------- reporting
+    def status(self):
+        w = self.world
+        al = w.alive
+        s = {"tick": w.tick, "population": int(al.sum()), "births": self.births,
+             "starved": self.starved, "died of age": self.died_old, "random newcomers": self.newcomers}
+        if al.any():
+            s.update({"max generation": int(self.generation[al].max()),
+                      "oldest": int(w.age[al].max()),
+                      "neurons (mean / max)": f"{self.n_neurons[al].mean():.1f} / {self.n_neurons[al].max()}",
+                      "connections (mean)": round(float(self.n_conns[al].mean()), 1)})
+            if self.cfg.brain.plasticity != "none":
+                s["learning rate (mean)"] = round(float(self.brains.eta[al].mean()), 4)
+        s["plankton available"] = int(w.food_active.sum())
+        return s
+
+    def chart(self):
+        return {k: v[-300:] for k, v in self.history.items()}
+
+    def static_info(self):
+        info = self.world.static_info()
+        info.update(senses=self.senses.layout(), motors=list(MOTORS), max_hidden=self.genomes.H)
+        return info
+
+    def agent_info(self, i):
+        w = self.world
+        if i is None or not (0 <= i < w.N) or not w.alive[i]:
+            return None
+        return {"slot": int(i), "uid": int(self.uid[i]), "parent": int(self.parent_uid[i]),
+                "generation": int(self.generation[i]), "energy": round(float(w.energy[i]), 1),
+                "age": int(w.age[i]), "food": int(w.food_eaten[i]), "offspring": int(self.offspring[i]),
+                "depth": round(float(w.surface - w.pos[i, 1]), 1),
+                "speed": round(float(np.linalg.norm(w.vel[i])), 2),
+                "neurons": int(self.n_neurons[i]), "connections": int(self.n_conns[i]),
+                **self.senses.rays(w, i)}
+
+    def inspect(self, i, weights=True):
+        return self.brains.inspect(i, weights)
+
+    # ---------------------------------------------------------------- persistence
+    def save(self, path):
+        al = np.flatnonzero(self.world.alive)
+        np.savez_compressed(path, config=json.dumps(to_dict(self.cfg)),
+                            generation=self.generation[al], **self.genomes.export(al))
+
+    @classmethod
+    def load(cls, path):
+        """Rebuild an ecosystem (with the saved settings) seeded with the saved genomes."""
+        d = np.load(path)
+        eco = cls.__new__(cls)
+        cfg = from_dict(json.loads(str(d["config"])))
+        cfg.ecology.initial = 0
+        eco.__init__(cfg)
+        n = min(len(d["neuron"]), eco.world.N)
+        idx = np.arange(n)
+        eco.genomes.load(idx, {k: d[k][:n] for k in d.files if k not in ("config", "generation")})
+        eco.world.spawn(idx)
+        eco._register(idx)
+        eco.generation[idx] = d["generation"][:n]
+        return eco

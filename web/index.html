@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sim Viewer</title>
+<style>
+  :root {
+    --bg: #071722; --panel: rgba(10, 22, 32, 0.9); --line: #22394a; --field: #0f2231;
+    --text: #d7e3ec; --muted: #8aa0b2; --accent: #f59e3f; --ok: #5bd18b; --cool: #6aa8ff;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 13px/1.4 ui-sans-serif, system-ui, -apple-system, sans-serif; overflow: hidden; }
+  #view { position: fixed; inset: 0; }
+  /* layout: two docks of independent panels; open panels in a dock share its height */
+  .dock { position: fixed; top: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 8px;
+    pointer-events: none; max-width: calc(50% - 18px); }
+  .dock > * { pointer-events: auto; max-width: 100%; }
+  #dockL { left: 12px; align-items: flex-start; }
+  #dockR { right: 12px; align-items: flex-end; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    backdrop-filter: blur(6px); }
+  #toolbar { flex: none; width: 360px; padding: 10px 12px; }
+  .win { flex: 0 1 auto; min-height: 120px; display: flex; flex-direction: column; overflow: hidden; }
+  .win[hidden] { display: none; }
+  #win-eco { width: 360px; }
+  #win-swimmer { width: 470px; }
+  #win-settings { width: 400px; }
+  .win-head { display: flex; align-items: center; gap: 4px; padding: 7px 8px 7px 12px;
+    border-bottom: 1px solid var(--line); flex: none; }
+  .win-head .title { font-weight: 600; }
+  .win-head .sub { color: var(--muted); font-size: 12px; margin-left: 6px; }
+  .win-head .spacer { flex: 1; }
+  .win-head button { padding: 1px 7px; line-height: 1.3; background: transparent; border-color: transparent; color: var(--muted); }
+  .win-head button:hover { color: var(--text); border-color: var(--line); }
+  .win-body { overflow-y: auto; min-height: 0; padding: 4px 12px 12px; }
+  .toggles { display: flex; gap: 4px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+  .toggles button { flex: 1; }
+  .toggles button kbd { font: 10px ui-monospace, monospace; opacity: .6; margin-left: 3px; }
+  .toggles #resetLayout { flex: none; }
+  .grid2 { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 1px 10px; font-size: 12px; }
+  .grid2 .k { color: var(--muted); }
+  .grid2 .v { font-variant-numeric: tabular-nums; }
+  h1 { font-size: 14px; margin: 0 0 8px; letter-spacing: .02em; }
+  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted);
+    margin: 14px 0 6px; font-weight: 600; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  button { background: #132a3a; color: var(--text); border: 1px solid var(--line); border-radius: 6px;
+    padding: 5px 9px; font: inherit; cursor: pointer; }
+  button:hover { border-color: #3d6079; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.on { background: var(--accent); color: #1a1206; border-color: var(--accent); font-weight: 600; }
+  button.primary { background: var(--accent); color: #1a1206; border-color: var(--accent); font-weight: 600; }
+  label { display: flex; gap: 6px; align-items: center; color: var(--muted); cursor: pointer; }
+  table { width: 100%; border-collapse: collapse; }
+  td { padding: 2px 0; vertical-align: top; }
+  td:first-child { color: var(--muted); padding-right: 8px; }
+  td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+  #chart { width: 100%; height: 130px; display: block; background: #0b1c28; border-radius: 6px; }
+  #legend { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; font-size: 12px; }
+  #legend span.sw { display: inline-block; width: 10px; height: 3px; margin-right: 6px; vertical-align: middle; }
+  #msg { color: var(--ok); min-height: 1.4em; margin-top: 6px; font-size: 12px; }
+  .hint { color: var(--muted); font-size: 12px; }
+  #rayKey span { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; font-size: 12px; color: var(--muted); }
+  #rayKey i { width: 10px; height: 3px; display: inline-block; }
+
+  /* inspector */
+  #brainCanvas { width: 100%; height: 520px; display: block; background: #0b1c28; border-radius: 6px; margin-top: 8px; }
+  #brainTip { position: fixed; pointer-events: none; background: #0b1c28; border: 1px solid var(--line);
+    border-radius: 6px; padding: 4px 8px; font-size: 12px; display: none; z-index: 10; }
+  #brainSummary { margin-top: 6px; }
+
+  /* settings */
+  details { border-top: 1px solid var(--line); padding: 6px 0; }
+  summary { cursor: pointer; font-weight: 600; padding: 2px 0; }
+  .doc { color: var(--muted); font-size: 12px; margin: 2px 0 6px; }
+  .knob { display: grid; grid-template-columns: 1fr 150px; gap: 8px; align-items: center; padding: 3px 0; }
+  .knob .name { color: var(--text); display: flex; gap: 6px; align-items: baseline; }
+  .knob .tag { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+    border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+  .knob .tag.live { color: var(--ok); border-color: #2c5e44; }
+  .knob.pending .name { color: var(--accent); }
+  .knob .ctl { display: flex; gap: 6px; align-items: center; justify-content: flex-end; }
+  .knob input[type=range] { width: 80px; accent-color: var(--accent); }
+  .knob input[type=number], .knob select { width: 64px; background: var(--field); color: var(--text);
+    border: 1px solid var(--line); border-radius: 4px; padding: 2px 4px; font: inherit; }
+  .knob select { width: 96px; }
+  .knob .name { cursor: help; }
+  #knobTip { position: fixed; pointer-events: none; background: #0b1c28; border: 1px solid var(--line);
+    border-radius: 6px; padding: 6px 9px; font-size: 12px; line-height: 1.4; max-width: 280px;
+    display: none; z-index: 20; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+  #knobTip b { display: block; margin-bottom: 2px; }
+  #knobTip .meta { color: var(--muted); margin-top: 4px; font-size: 11px; }
+  #pendingBar { position: sticky; top: -4px; background: var(--panel); padding: 6px 0; z-index: 1; }
+
+  @media (max-width: 900px) {
+    .dock { max-width: none; left: 12px !important; right: 12px !important; align-items: stretch !important; }
+    #dockL { bottom: auto; max-height: calc(52% - 18px); }
+    #dockR { top: auto; max-height: calc(48% - 6px); }
+    #toolbar, .win { width: auto !important; }
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="view"></div>
+
+<div id="dockL" class="dock">
+  <div id="toolbar" class="panel">
+    <h1 style="margin-bottom:6px">Sim viewer <span id="conn" class="hint">· connecting…</span></h1>
+    <div class="row">
+      <button id="pause">Pause</button>
+      <button data-speed="1">1×</button>
+      <button data-speed="4">4×</button>
+      <button data-speed="16">16×</button>
+      <button id="turbo" title="Run as fast as the CPU allows">Turbo</button>
+      <button id="save" title="Save living genomes and settings to runs/">Save</button>
+    </div>
+    <div id="msg"></div>
+    <div class="toggles" role="toolbar" aria-label="Panels">
+      <button data-win="eco" title="Show or hide ecosystem stats (E)">Ecosystem<kbd>E</kbd></button>
+      <button data-win="swimmer" title="Show or hide the selected swimmer (W)">Swimmer<kbd>W</kbd></button>
+      <button data-win="settings" title="Show or hide settings (S)">Settings<kbd>S</kbd></button>
+      <button id="resetLayout" title="Reset panel layout">↺</button>
+    </div>
+  </div>
+
+  <section id="win-eco" class="panel win" aria-label="Ecosystem">
+    <div class="win-head"><span class="title">Ecosystem</span><span class="spacer"></span>
+      <button class="win-move"></button><button class="win-close" title="Close (E)">✕</button></div>
+    <div class="win-body">
+      <h2>Status</h2>
+      <table id="status"></table>
+      <h2>Trends</h2>
+      <canvas id="chart"></canvas>
+      <div id="legend"></div>
+    </div>
+  </section>
+
+  <section id="win-settings" class="panel win" aria-label="Settings">
+    <div class="win-head"><span class="title">Settings</span><span class="spacer"></span>
+      <button class="win-move"></button><button class="win-close" title="Close (S)">✕</button></div>
+    <div class="win-body">
+      <div id="pendingBar" class="row">
+        <button id="restart" class="primary">Restart run</button>
+        <button id="discard" disabled>Discard changes</button>
+        <span id="pendingNote" class="hint"></span>
+      </div>
+      <div class="hint" style="margin:4px 0 6px">
+        <span class="tag" style="color:var(--ok)">LIVE</span> settings apply immediately. The others take effect when you restart.
+      </div>
+      <div id="settingsForm"></div>
+    </div>
+  </section>
+</div>
+
+<div id="dockR" class="dock">
+  <section id="win-swimmer" class="panel win" aria-label="Selected swimmer">
+    <div class="win-head"><span class="title">Swimmer</span><span id="selTag" class="sub">none selected</span>
+      <span class="spacer"></span>
+      <button class="win-move"></button><button class="win-close" title="Close (W)">✕</button></div>
+    <div class="win-body">
+      <div id="selected" class="hint" style="margin-top:6px">Click a swimmer in the 3D view to inspect it.</div>
+      <div class="row" style="margin-top:6px; justify-content:space-between">
+        <label><input type="checkbox" id="follow"> Follow camera</label>
+        <div id="rayKey">
+          <span><i style="background:#5bd18b"></i>food</span><span><i style="background:#f59e3f"></i>swimmer</span>
+          <span><i style="background:#e05d5d"></i>obstacle</span>
+        </div>
+      </div>
+      <h2>Brain</h2>
+      <div class="row">
+        <span class="hint">Edges:</span>
+        <button data-edge="flow" class="on" title="Weight × current activity of the source: what is driving the network right now">Signal flow</button>
+        <button data-edge="weight" title="Raw connection strength">Weights</button>
+        <select id="edgeCount" title="How many of the strongest edges to draw" style="background:var(--field);color:var(--text);border:1px solid var(--line);border-radius:4px;padding:3px">
+          <option value="150">top 150</option><option value="400" selected>top 400</option><option value="100000">all</option>
+        </select>
+      </div>
+      <canvas id="brainCanvas"></canvas>
+      <div id="brainSummary" class="hint"></div>
+    </div>
+  </section>
+</div>
+<div id="brainTip"></div>
+<div id="knobTip"></div>
+
+<script type="module" src="/app.js"></script>
+</body>
+</html>
