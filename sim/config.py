@@ -54,7 +54,7 @@ class WorldConfig:
     patch_fraction: float = knob(0.3, "Fraction in blooms", lo=0, hi=1, step=0.05, live=True,
                                  help="Share of regrowing plankton that appears in blooms; the rest appears "
                                       "anywhere in the water")
-    food_energy: float = knob(35.0, "Energy per plankton", lo=1, hi=200, step=1, live=True,
+    food_energy: float = knob(80.0, "Energy per plankton", lo=1, hi=200, step=1, live=True,
                               help="Energy a swimmer gains from eating one plankton")
     food_radius: float = 0.6
     eat_reach: float = knob(2.0, "Mouth reach", lo=0.5, hi=6, step=0.1, live=True,
@@ -142,7 +142,7 @@ class MutationConfig:
     add_neuron: float = knob(0.05, "Add neuron", lo=0, hi=1, step=0.01, live=True,
                              help="Chance per birth that a new hidden neuron is switched on, with a few random "
                                   "inputs and at least one motor output. Needs room below the maximum")
-    remove_neuron: float = knob(0.03, "Remove neuron", lo=0, hi=1, step=0.01, live=True,
+    remove_neuron: float = knob(0.08, "Remove neuron", lo=0, hi=1, step=0.01, live=True,
                                 help="Chance per birth that a hidden neuron is switched off along with all its "
                                      "connections")
     eta_sigma: float = knob(0.2, "Learning-rate gene mutation", lo=0, hi=2, step=0.01, live=True,
