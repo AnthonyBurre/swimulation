@@ -67,20 +67,66 @@ class WorldConfig:
     start_energy: float = knob(100.0, "Energy of random newcomers", lo=10, hi=500, step=5, live=True,
                                help="Starting energy for swimmers created from scratch (the initial population "
                                     "and top-ups below the minimum). Children get 'Energy given to child' instead")
-    max_energy: float = knob(400.0, "Energy cap", lo=50, hi=1000, step=10, live=True,
-                             help="Most energy a swimmer can store. Eating beyond this is wasted")
+    max_energy: float = knob(400.0, "Energy capacity of newcomers", lo=50, hi=1000, step=10, live=True,
+                             help="Energy-capacity gene of swimmers created from scratch. Each swimmer can store "
+                                  "at most its own capacity; eating beyond it is wasted. Children inherit their "
+                                  "parent's capacity with a small mutation")
     base_cost: float = knob(0.08, "Metabolism per tick", lo=0, hi=1, step=0.005, live=True,
-                            help="Energy every swimmer burns each tick just by being alive")
+                            help="Energy a swimmer of standard mass burns each tick just by being alive")
     move_cost: float = knob(0.15, "Swim cost (x thrust²)", lo=0, hi=2, step=0.01, live=True,
                             help="Extra energy per tick for swimming, multiplied by thrust squared. "
                                  "Makes sprinting expensive")
 
 
 @dataclass
+class BodyConfig:
+    """Body mass and size. Mass = lean body + fat storage (the energy-capacity gene) + brain
+    (hidden neurons), measured relative to a standard newcomer (mass 1)."""
+    lean_mass: float = knob(0.5, "Lean body mass", lo=0.05, hi=5, step=0.05, live=True,
+                            help="Mass every swimmer has regardless of its genes")
+    fat_mass: float = knob(0.001, "Mass per unit of energy capacity", lo=0, hi=0.01, step=0.0001, live=True,
+                           help="How much a larger energy store weighs. With 0.001, a capacity of 400 adds 0.4")
+    neuron_mass: float = knob(0.005, "Mass per hidden neuron", lo=0, hi=0.05, step=0.001, live=True,
+                              help="How much each hidden neuron weighs. With 0.005, 20 neurons add 0.1")
+    cap_min: float = knob(50.0, "Smallest energy capacity", lo=10, hi=1000, step=10, live=True,
+                          help="Lower limit for the evolving energy-capacity gene")
+    cap_max: float = knob(1500.0, "Largest energy capacity", lo=50, hi=5000, step=50, live=True,
+                          help="Upper limit for the evolving energy-capacity gene")
+    metabolic_exp: float = knob(0.75, "Metabolism scaling exponent", lo=0, hi=1.5, step=0.05, live=True,
+                                help="Metabolism and swim cost scale with (relative mass) ^ this. 0.75 is the "
+                                     "usual biological rule (Kleiber's law); 0 makes size free")
+    accel_exp: float = knob(0.33, "Acceleration penalty exponent", lo=0, hi=1, step=0.01, live=True,
+                            help="Thrust acceleration (and so top speed) scales with (relative mass) ^ -this. "
+                                 "Bigger bodies are slower")
+
+
+@dataclass
+class PredationConfig:
+    """Swimmers eating swimmers. Nothing in the genome says 'predator': any swimmer much heavier
+    than another can eat it when it gets close enough."""
+    enabled: bool = knob(False, "Carnivory", live=True,
+                         help="Let swimmers eat sufficiently smaller swimmers")
+    size_ratio: float = knob(1.3, "Mass ratio needed to eat", lo=1.05, hi=10, step=0.05, live=True,
+                             help="A swimmer can eat another whose mass is at most 1/this of its own")
+    reach: float = knob(1.0, "Bite reach", lo=0, hi=6, step=0.1, live=True,
+                        help="Extra distance beyond touching (predator radius + prey radius) at which a bite lands")
+    efficiency: float = knob(0.5, "Energy kept from prey", lo=0, hi=1, step=0.05, live=True,
+                             help="Fraction of the prey's energy (stored + body tissue) the predator gains. "
+                                  "Real food chains keep well under 1")
+    tissue_energy: float = knob(100.0, "Energy in body tissue", lo=0, hi=1000, step=10, live=True,
+                                help="Energy in the flesh of a standard-mass swimmer (scales with mass), on top "
+                                     "of whatever it has stored")
+    grace: int = knob(300, "Newborn protection (ticks)", lo=0, hi=5000, step=50, live=True,
+                      help="Swimmers younger than this cannot be eaten, so parents don't eat their own children "
+                           "at birth")
+
+
+@dataclass
 class SensorConfig:
     """What each swimmer can perceive."""
     rays_h: int = knob(7, "Sensors across", lo=1, hi=25, step=1,
-                       help="Columns in the vision grid. Each sensor adds 3 inputs (food, swimmer, obstacle)")
+                       help="Columns in the vision grid. Each sensor adds 3 inputs (food, swimmer, obstacle), "
+                            "plus 1 for swimmer size if that is on")
     rays_v: int = knob(3, "Sensors up/down", lo=1, hi=11, step=1,
                        help="Rows in the vision grid. 1 gives a single horizontal band")
     fov_h_deg: float = knob(140.0, "Horizontal field of view", lo=10, hi=360, step=5,
@@ -90,6 +136,9 @@ class SensorConfig:
     ray_range: float = knob(25.0, "Sight range", lo=5, hi=100, step=1,
                             help="Farthest distance a sensor can detect anything. Readings go from 1 (touching) "
                                  "to 0 (at this range)")
+    size_sense: bool = knob(True, "See swimmer size",
+                            help="Add a fourth retina: for each sensor that sees a swimmer, how heavy it is "
+                                 "compared with the viewer (+ heavier, - lighter). Adds one input per sensor")
     cone_deg: float = knob(22.0, "Sensor cone half-angle", lo=2, hi=60, step=1,
                            help="Each sensor sees objects within this angle of its axis. Wide cones overlap "
                                 "and leave no blind spots; narrow cones are more precise")
@@ -145,6 +194,9 @@ class MutationConfig:
     remove_neuron: float = knob(0.08, "Remove neuron", lo=0, hi=1, step=0.01, live=True,
                                 help="Chance per birth that a hidden neuron is switched off along with all its "
                                      "connections")
+    cap_sigma: float = knob(0.05, "Energy-capacity gene mutation", lo=0, hi=1, step=0.01, live=True,
+                            help="Size of the random change to the energy-capacity gene each birth, as a "
+                                 "fraction (0.05 = about ±5%)")
     eta_sigma: float = knob(0.2, "Learning-rate gene mutation", lo=0, hi=2, step=0.01, live=True,
                             help="Size of the random nudge to the plasticity learning-rate gene each birth. "
                                  "Only matters when plasticity is on")
@@ -181,6 +233,8 @@ class EcologyConfig:
 @dataclass
 class SimConfig:
     world: WorldConfig = field(default_factory=WorldConfig)
+    body: BodyConfig = field(default_factory=BodyConfig)
+    predation: PredationConfig = field(default_factory=PredationConfig)
     senses: SensorConfig = field(default_factory=SensorConfig)
     brain: BrainConfig = field(default_factory=BrainConfig)
     mutation: MutationConfig = field(default_factory=MutationConfig)
@@ -189,7 +243,7 @@ class SimConfig:
 
 
 GROUPS = [("brain", "Brain"), ("mutation", "Mutation"), ("ecology", "Ecology"),
-          ("senses", "Senses"), ("world", "World")]
+          ("body", "Body size"), ("predation", "Predation"), ("senses", "Senses"), ("world", "World")]
 
 
 def schema(cfg: SimConfig):

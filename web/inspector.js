@@ -1,7 +1,7 @@
 // Swimmer panel, brain view: live picture of the selected swimmer's network.
 //
 //   inputs (left)                 hidden neurons (middle)      motors (right)
-//   3 "retinas" - one per channel, each a rays_h x rays_v grid of sensors
+//   3-4 "retinas" - one per channel, each a rays_h x rays_v grid of sensors
 //   (bottom row looks down, left column looks left) + 5 body senses.
 //
 // Edges are sparse [source, target, weight] lists from the server. In
@@ -136,7 +136,12 @@ function draw() {
       const [cx, cy] = g.inPos(c * g.K + k);
       ctx.fillStyle = '#0f2231';
       ctx.fillRect(cx - g.cs / 2 + 0.5, cy - g.cs / 2 + 0.5, g.cs - 1, g.cs - 1);
-      if (v > 0) { ctx.fillStyle = rgba(CH_COLORS[c], 0.15 + 0.85 * v); ctx.fillRect(cx - g.cs / 2 + 0.5, cy - g.cs / 2 + 0.5, g.cs - 1, g.cs - 1); }
+      const signed = name === 'size';         // + heavier (orange), - lighter (blue)
+      if (signed ? v !== 0 : v > 0) {
+        const col = signed ? (v > 0 ? POS : NEG) : CH_COLORS[c];
+        ctx.fillStyle = rgba(col, 0.15 + 0.85 * Math.abs(v));
+        ctx.fillRect(cx - g.cs / 2 + 0.5, cy - g.cs / 2 + 0.5, g.cs - 1, g.cs - 1);
+      }
     }
   });
   ctx.fillStyle = '#8aa0b2';
@@ -214,7 +219,11 @@ function hitTest(mx, my) {
     if (mx >= gr.x && mx < gr.x + gr.w && my >= gr.y && my < gr.y + gr.h) {
       const col = Math.floor((mx - gr.x) / g.cs), rowFromTop = Math.floor((my - gr.y) / g.cs);
       const row = L.rays_v - 1 - rowFromTop, i = c * g.K + row * L.rays_h + col;
-      return `<b>${L.channels[c]}</b> sensor, column ${col + 1}/${L.rays_h}, row ${row + 1}/${L.rays_v} (1 = lowest)<br>closeness ${brain.inputs[i].toFixed(2)}`;
+      const v = brain.inputs[i];
+      const reading = L.channels[c] === 'size'
+        ? (v === 0 ? 'no swimmer' : `swimmer ${Math.pow(2, Math.atanh(Math.max(-0.999, Math.min(0.999, v)))).toFixed(2)}× my mass`)
+        : `closeness ${v.toFixed(2)}`;
+      return `<b>${L.channels[c]}</b> sensor, column ${col + 1}/${L.rays_h}, row ${row + 1}/${L.rays_v} (1 = lowest)<br>${reading}`;
     }
   }
   for (let p = 0; p < L.proprio.length; p++) {

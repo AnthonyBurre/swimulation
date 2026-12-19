@@ -11,7 +11,7 @@ import * as layout from './layout.js';
 
 const BG = 0x071722;
 const RAY_COLORS = [0x5bd18b, 0xf59e3f, 0xe05d5d, 0x9aa3b0];
-const STRIDE = 10; // agent row: slot x y z yaw pitch energy(0-1) r g b
+const STRIDE = 11; // agent row: slot x y z yaw pitch energy(0-1 of own capacity) r g b size(relative)
 
 // ---------------------------------------------------------------- panels
 layout.onOpen(id => { if (id === 'swimmer') inspector.redraw(); });
@@ -195,13 +195,14 @@ function applyFrame(d) {
   for (let k = 0; k < n; k++) {
     const o = k * STRIDE;
     const slot = A[o], x = A[o + 1], y = A[o + 2], z = A[o + 3], yaw = A[o + 4], pitch = A[o + 5], e = A[o + 6];
-    const s = 0.75 + 0.5 * Math.min(e, 1);
+    const s = A[o + 10];                    // true body size; energy shows as brightness
     dummy.position.set(x, y, z);
     dummy.rotation.set(0, -yaw, pitch);
     dummy.scale.set(s, s, s);
     dummy.updateMatrix();
     agentMesh.setMatrixAt(k, dummy.matrix);
-    agentMesh.setColorAt(k, tmpColor.setRGB(A[o + 7], A[o + 8], A[o + 9], THREE.SRGBColorSpace));
+    const lit = 0.55 + 0.45 * Math.min(Math.max(e, 0), 1);
+    agentMesh.setColorAt(k, tmpColor.setRGB(A[o + 7] * lit, A[o + 8] * lit, A[o + 9] * lit, THREE.SRGBColorSpace));
     idMap[k] = slot;
     if (d.sel && slot === d.sel.slot) selPos = new THREE.Vector3(x, y, z);
   }

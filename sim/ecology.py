@@ -10,6 +10,10 @@ There is no fitness function and there are no generations. A swimmer with
 enough energy (and old enough) gives part of it to a child whose genome is a
 mutated copy of its own (genome.py). Running a brain costs energy per neuron
 and per connection, so network size is under selection too.
+
+Body mass = lean body + fat storage (the energy-capacity gene) + brain (hidden
+neurons), relative to a standard newcomer. Mass sets size, metabolism, speed,
+and with carnivory on, who can eat whom.
 """
 
 import json
@@ -30,7 +34,7 @@ class Ecosystem:
         self.cfg = cfg
         N = cfg.ecology.capacity
         self.rng = np.random.default_rng(cfg.seed)
-        self.world = World(cfg.world, N, self.rng)
+        self.world = World(cfg.world, N, self.rng, cfg.body, cfg.predation)
         self.senses = Senses(cfg.senses, N)
         self.genomes = GenomeBank(N, self.senses.dim, len(MOTORS), cfg.brain, cfg.seed)
         self.brains = Brains(self.genomes, cfg.brain)
@@ -42,9 +46,9 @@ class Ecosystem:
         self.n_neurons = np.zeros(N, np.int64)
         self.n_conns = np.zeros(N, np.int64)
         self.next_uid = 0
-        self.births = self.starved = self.died_old = self.newcomers = 0
+        self.births = self.starved = self.died_old = self.newcomers = self.eaten = 0
         self.history = {k: [] for k in ("population", "mean generation", "food/agent/1k",
-                                        "mean neurons", "mean connections")}
+                                        "mean neurons", "mean connections", "mean mass")}
         self._food = self._agent_ticks = 0
         self._spawn_newcomers(min(cfg.ecology.initial, N))
 
@@ -58,6 +62,7 @@ class Ecosystem:
         self.generation[idx] = 0 if parents is None else self.generation[parents] + 1
         self.offspring[idx] = 0
         self.n_neurons[idx], self.n_conns[idx] = self.genomes.counts(idx)
+        self.world.cap[idx] = self.genomes.cap[idx]
         self.brains.install(idx)
         self.world.color[idx] = self.genomes.colors(idx)
 
@@ -65,7 +70,7 @@ class Ecosystem:
         free = np.flatnonzero(~self.world.alive)[:n]
         if free.size == 0:
             return
-        self.genomes.randomize(free, self.rng)
+        self.genomes.randomize(free, self.rng, self.cfg.world.max_energy)
         self.world.spawn(free)
         self._register(free)
         self.newcomers += free.size
@@ -80,14 +85,22 @@ class Ecosystem:
         parents = rng.permutation(ready)[:k]
         kids = free[:k]
         w.energy[parents] -= e.child_energy
-        self.genomes.inherit(kids, parents, self.cfg.mutation, rng)
+        b = self.cfg.body
+        self.genomes.inherit(kids, parents, self.cfg.mutation, rng, (b.cap_min, b.cap_max))
         w.spawn(kids, pos=w.pos[parents] + rng.normal(0, 1.5, (k, 3)), energy=e.child_energy)
         self._register(kids, parents)
         self.offspring[parents] += 1                 # parents are distinct, so no double counting
         self.births += k
 
+    def _update_mass(self):
+        b, w = self.cfg.body, self.world
+        standard = b.lean_mass + b.fat_mass * self.cfg.world.max_energy + b.neuron_mass * self.cfg.brain.init_hidden
+        mass = b.lean_mass + b.fat_mass * w.cap + b.neuron_mass * self.n_neurons
+        w.mass = np.maximum(mass / max(standard, 1e-9), 1e-3)
+
     def step(self):
         w, e = self.world, self.cfg.ecology
+        self._update_mass()
         obs = self.senses.observe(w)
         motors = self.brains.think(obs, w.alive)
         upkeep = e.neuron_cost * self.n_neurons + e.connection_cost * self.n_conns
@@ -95,6 +108,7 @@ class Ecosystem:
         old = w.alive & (w.age > e.max_age)
         w.kill(old)
         self.starved += int(starved.sum())
+        self.eaten += int(w.eaten.sum())
         self.died_old += int(old.sum())
         self._food += int(ate.sum())
         self._agent_ticks += int(w.alive.sum())
@@ -115,6 +129,7 @@ class Ecosystem:
         h["food/agent/1k"].append(round(1000 * self._food / max(self._agent_ticks, 1), 2))
         h["mean neurons"].append(round(float(self.n_neurons[al].mean()), 2) if any_ else 0)
         h["mean connections"].append(round(float(self.n_conns[al].mean()), 1) if any_ else 0)
+        h["mean mass"].append(round(float(self.world.mass[al].mean()), 3) if any_ else 0)
         self._food = self._agent_ticks = 0
         for v in h.values():
             del v[:-600]
@@ -124,12 +139,15 @@ class Ecosystem:
         w = self.world
         al = w.alive
         s = {"tick": w.tick, "population": int(al.sum()), "births": self.births,
-             "starved": self.starved, "died of age": self.died_old, "random newcomers": self.newcomers}
+             "starved": self.starved, "eaten": self.eaten, "died of age": self.died_old,
+             "random newcomers": self.newcomers}
         if al.any():
             s.update({"max generation": int(self.generation[al].max()),
                       "oldest": int(w.age[al].max()),
                       "neurons (mean / max)": f"{self.n_neurons[al].mean():.1f} / {self.n_neurons[al].max()}",
-                      "connections (mean)": round(float(self.n_conns[al].mean()), 1)})
+                      "connections (mean)": round(float(self.n_conns[al].mean()), 1),
+                      "mass (mean / max)": f"{w.mass[al].mean():.2f} / {w.mass[al].max():.2f}",
+                      "energy capacity (mean)": round(float(w.cap[al].mean()))})
             if self.cfg.brain.plasticity != "none":
                 s["learning rate (mean)"] = round(float(self.brains.eta[al].mean()), 4)
         s["plankton available"] = int(w.food_active.sum())
@@ -149,6 +167,8 @@ class Ecosystem:
             return None
         return {"slot": int(i), "uid": int(self.uid[i]), "parent": int(self.parent_uid[i]),
                 "generation": int(self.generation[i]), "energy": round(float(w.energy[i]), 1),
+                "capacity": round(float(w.cap[i])), "mass": round(float(w.mass[i]), 2),
+                "kills": int(w.kills[i]),
                 "age": int(w.age[i]), "food": int(w.food_eaten[i]), "offspring": int(self.offspring[i]),
                 "depth": round(float(w.surface - w.pos[i, 1]), 1),
                 "speed": round(float(np.linalg.norm(w.vel[i])), 2),
@@ -169,12 +189,16 @@ class Ecosystem:
         """Rebuild an ecosystem (with the saved settings) seeded with the saved genomes."""
         d = np.load(path)
         eco = cls.__new__(cls)
-        cfg = from_dict(json.loads(str(d["config"])))
+        saved = json.loads(str(d["config"]))
+        cfg = from_dict(saved)
+        if "size_sense" not in saved.get("senses", {}):
+            cfg.senses.size_sense = False     # saved before the size channel existed: keep its input layout
         cfg.ecology.initial = 0
         eco.__init__(cfg)
         n = min(len(d["neuron"]), eco.world.N)
         idx = np.arange(n)
-        eco.genomes.load(idx, {k: d[k][:n] for k in d.files if k not in ("config", "generation")})
+        eco.genomes.load(idx, {k: d[k][:n] for k in d.files if k not in ("config", "generation")},
+                         cfg.world.max_energy)
         eco.world.spawn(idx)
         eco._register(idx)
         eco.generation[idx] = d["generation"][:n]

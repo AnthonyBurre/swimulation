@@ -2,7 +2,7 @@
 // selected swimmer's details at the top of the Swimmer panel.
 import { $, control } from './api.js';
 
-const SERIES_COLORS = ['#f59e3f', '#5bd18b', '#6aa8ff', '#e05d5d', '#c792ea'];
+const SERIES_COLORS = ['#f59e3f', '#5bd18b', '#6aa8ff', '#e05d5d', '#c792ea', '#e6d36a'];
 let state = null;
 let chartData = {};
 
@@ -27,8 +27,9 @@ export function update(d) {
   const cell = (k, v) => `<span class="k">${k}</span><span class="v">${v}</span>`;
   $('selected').className = s ? 'grid2' : 'hint';
   $('selected').innerHTML = s
-    ? cell('energy', s.energy) + cell('age', s.age)
-      + cell('eaten', s.food) + cell('depth', s.depth)
+    ? cell('energy', `${s.energy} / ${s.capacity}`) + cell('age', s.age)
+      + cell('mass', s.mass) + cell('kills', s.kills)
+      + cell('plankton', s.food) + cell('depth', s.depth)
       + cell('speed', s.speed) + cell('offspring', s.offspring)
       + cell('brain', `${s.neurons}n / ${s.connections}c`)
       + `<span class="k" style="grid-column:1/-1">${s.parent >= 0 ? `child of #${s.parent}` : 'random newcomer'}</span>`

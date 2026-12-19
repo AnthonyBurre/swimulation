@@ -11,7 +11,7 @@ array with an `alive` mask, so one numpy call steps everyone.
 
 import numpy as np
 
-from .config import WorldConfig
+from .config import BodyConfig, PredationConfig, WorldConfig
 
 MOTORS = ("thrust", "yaw", "pitch")
 
@@ -22,8 +22,11 @@ def forward(yaw, pitch):
 
 
 class World:
-    def __init__(self, cfg: WorldConfig, capacity: int, rng: np.random.Generator):
+    def __init__(self, cfg: WorldConfig, capacity: int, rng: np.random.Generator,
+                 body: BodyConfig | None = None, predation: PredationConfig | None = None):
         self.cfg = cfg
+        self.body = body or BodyConfig()
+        self.pred = predation or PredationConfig()
         self.N = capacity
         self.rng = rng
         self.L = cfg.size / 2
@@ -46,6 +49,10 @@ class World:
         self.alive = np.zeros(N, bool)
         self.age = np.zeros(N, np.int64)
         self.food_eaten = np.zeros(N, np.int64)
+        self.kills = np.zeros(N, np.int64)           # swimmers this one has eaten
+        self.cap = np.full(N, float(cfg.max_energy))  # energy capacity (from the genome)
+        self.mass = np.ones(N)                       # relative to a standard newcomer (set by ecology)
+        self.eaten = np.zeros(N, bool)               # eaten by a predator this tick
         self.color = np.full((N, 3), 0.8)
 
         self.food_pos = np.zeros((cfg.n_food, 3))
@@ -55,7 +62,17 @@ class World:
 
     @property
     def max_speed(self):
+        """Top speed of a standard-mass swimmer."""
         return self.cfg.thrust_accel / self.cfg.drag
+
+    @property
+    def scale(self):
+        """Linear size relative to a standard swimmer: mass ** (1/3)."""
+        return np.cbrt(self.mass)
+
+    @property
+    def radius(self):
+        return self.cfg.agent_radius * self.scale
 
     # ---------------------------------------------------------------- layout
     def _make_floor(self, rng):
@@ -158,6 +175,7 @@ class World:
         self.alive[idx] = True
         self.age[idx] = 0
         self.food_eaten[idx] = 0
+        self.kills[idx] = 0
 
     def kill(self, mask):
         self.alive &= ~mask
@@ -175,19 +193,24 @@ class World:
         self.pitch = np.where(al, np.clip(self.pitch + a[:, 2] * cfg.max_turn,
                                           -cfg.max_pitch, cfg.max_pitch), self.pitch)
 
-        # fluid: relax toward the local water velocity, plus swimming thrust
+        # fluid: relax toward the local water velocity, plus swimming thrust (heavier = less acceleration)
+        b = self.body
+        push = (thrust * cfg.thrust_accel) * self.mass ** -b.accel_exp
         f = forward(self.yaw, self.pitch)
-        vel = self.vel + cfg.drag * (self.current(self.pos) - self.vel) + (thrust * cfg.thrust_accel)[:, None] * f
-        new, vel = self._collide(self.pos + vel, vel, cfg.agent_radius)
+        vel = self.vel + cfg.drag * (self.current(self.pos) - self.vel) + push[:, None] * f
+        new, vel = self._collide(self.pos + vel, vel, self.radius)
         self.pos = np.where(al[:, None], new, self.pos)
         self.vel = np.where(al[:, None], vel, 0.0)
 
-        cost = cfg.base_cost + cfg.move_cost * thrust ** 2
+        cost = (cfg.base_cost + cfg.move_cost * thrust ** 2) * self.mass ** b.metabolic_exp
         if upkeep is not None:
             cost = cost + upkeep
         self.energy -= cost * al
+        self.eaten[:] = False
+        if self.pred.enabled:
+            self._hunt()
         ate = self._eat()
-        self.energy = np.minimum(self.energy, cfg.max_energy)
+        self.energy = np.minimum(self.energy, self.cap)
         self._drift_food()
         self._regrow()
 
@@ -198,13 +221,14 @@ class World:
         return ate, starved
 
     def _collide(self, p, v, r):
+        """r: (N,) body radii."""
         L, S = self.L, self.surface
         for axis in (0, 2):
             hit = np.abs(p[:, axis]) > L - r
             p[:, axis] = np.clip(p[:, axis], -L + r, L - r)
             v[hit, axis] = 0
         top = p[:, 1] > S - r
-        p[top, 1] = S - r
+        p[top, 1] = (S - r)[top]
         v[top, 1] = np.minimum(v[top, 1], 0)
         lo = self.floor(p[:, 0], p[:, 2]) + r
         bottom = p[:, 1] < lo
@@ -214,7 +238,7 @@ class World:
             diff = p[:, None, :] - self.obs_pos[None]                 # (N,O,3)
             dist = np.linalg.norm(diff, axis=-1, keepdims=True) + 1e-9
             normal = diff / dist
-            pen = (self.obs_r[None, :, None] + r) - dist
+            pen = (self.obs_r[None, :, None] + r[:, None, None]) - dist
             inside = pen > 0
             p = p + np.where(inside, normal * pen, 0).sum(axis=1)
             vn = (v[:, None, :] * normal).sum(-1, keepdims=True)      # velocity into the rock
@@ -230,13 +254,40 @@ class World:
             return ate
         d2 = ((self.pos[ai, None, :] - self.food_pos[None, fi, :]) ** 2).sum(-1)  # (A,F)
         nearest = d2.argmin(axis=0)
-        hit = d2[nearest, np.arange(fi.size)] < cfg.eat_reach ** 2
+        reach = cfg.eat_reach * self.scale[ai]                                    # bigger body, bigger mouth
+        hit = d2[nearest, np.arange(fi.size)] < reach[nearest] ** 2
         if hit.any():
             ate = np.bincount(ai[nearest[hit]], minlength=self.N)
             self.energy += ate * cfg.food_energy
             self.food_eaten += ate
             self.food_active[fi[hit]] = False
         return ate
+
+    def _hunt(self):
+        """Any swimmer at least `size_ratio` times heavier than a neighbour within biting range eats
+        it, gaining part of its stored energy and body tissue. Each prey goes to its nearest eligible
+        predator; a swimmer that is itself eaten this tick gets nothing."""
+        pc = self.pred
+        ai = np.flatnonzero(self.alive)
+        if ai.size < 2:
+            return
+        m, r = self.mass[ai], self.radius[ai]
+        d = np.linalg.norm(self.pos[ai, None, :] - self.pos[None, ai, :], axis=-1)   # (pred, prey)
+        can = ((m[:, None] >= pc.size_ratio * m[None, :])
+               & (d < r[:, None] + r[None, :] + pc.reach)
+               & (self.age[ai] >= pc.grace)[None, :])
+        dd = np.where(can, d, np.inf)
+        hunter = dd.argmin(axis=0)
+        caught = np.isfinite(dd[hunter, np.arange(ai.size)])
+        if not caught.any():
+            return
+        caught &= ~caught[hunter]          # predators that are eaten themselves don't get their meal
+        prey, pred = ai[caught], ai[hunter[caught]]
+        gain = pc.efficiency * (np.maximum(self.energy[prey], 0) + pc.tissue_energy * self.mass[prey])
+        np.add.at(self.energy, pred, gain)
+        np.add.at(self.kills, pred, 1)
+        self.alive[prey] = False
+        self.eaten[prey] = True
 
     def _drift_food(self):
         self.food_pos = self.clamp_water(self.food_pos + self.current(self.food_pos), self.cfg.food_radius)
@@ -258,13 +309,13 @@ class World:
             "obstacles": np.round(np.column_stack([self.obs_pos, self.obs_r]), 3).tolist(),
             "capacity": self.N,
             "n_food": self.cfg.n_food,
-            "agent_radius": self.cfg.agent_radius,
+            "agent_radius": self.cfg.agent_radius,   # of a standard-mass swimmer
             "food_radius": self.cfg.food_radius,
         }
 
     def dynamic_info(self):
         idx = np.flatnonzero(self.alive)
         agents = np.column_stack([idx, self.pos[idx], self.yaw[idx], self.pitch[idx],
-                                  self.energy[idx] / self.cfg.max_energy, self.color[idx]])
+                                  self.energy[idx] / self.cap[idx], self.color[idx], self.scale[idx]])
         return {"agents": np.round(agents, 2).ravel().tolist(),
                 "food": np.round(self.food_pos[self.food_active], 2).ravel().tolist()}
