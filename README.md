@@ -16,7 +16,7 @@ Only dependency: numpy.
 
 ## Specimens
 
-The commonest species from four 150,000-tick runs, drawn to one scale. Each
+The most common species from four 150,000-tick runs, drawn to one scale. Each
 run began with random 20-neuron brains. Brains cost energy, so every
 population evolved a much smaller one, some down to no hidden neurons at all.
 The bottom two come from runs with carnivory on, where outweighing a neighbour
@@ -62,9 +62,11 @@ uv run python -m sim.server            # open http://localhost:8765
   header moves it to the other side, and ↺ resets the layout. The arrangement
   is remembered in your browser. Clicking a swimmer opens the Swimmer panel.
 - **Swimmer panel:** the selected swimmer's stats and its live network.
-  - Inputs are drawn as "retinas" (food, swimmer, obstacle, and size: orange
-    for a heavier swimmer, blue for a lighter one), each a grid of sensors
-    (bottom row looks down, left column looks left), plus five body senses.
+  - Inputs are drawn as two "retinas" (closeness, and size: orange for
+    something bigger than the swimmer, blue for something smaller), each a
+    grid of sensors (bottom row looks down, left column looks left), plus five
+    body senses. The stats above show the swimmer's eye: its field of view and
+    how far it sees.
   - Then come the hidden neurons (curved arcs are recurrent connections) and
     the three motors.
   - **Signal flow** colours edges by weight × current source activity, which is
@@ -88,7 +90,7 @@ uv run python -m sim.server --load runs/eco.npz     # watch the result
 
 | stage | module | what happens each tick |
 |---|---|---|
-| senses | `sim/senses.py` | 7×3 grid of vision cones × 3 channels (nearest food / swimmer / obstacle, as closeness 0–1; rocks, walls, floor and surface are all obstacles), plus a size channel (how heavy the seen swimmer is relative to me), + 5 body senses (energy, speed, pitch, altitude, climb) = 89 inputs |
+| senses | `sim/senses.py` | 7×3 grid of vision cones × 2 channels about the nearest thing in each cone: closeness (0–1) and size relative to me (−1 much smaller … 0 my size … +1 much bigger). Plankton reads as tiny; rocks, walls, floor and surface read as +1. Nothing labels food or swimmers: what each size means is up to evolution. Plus 5 body senses (energy, speed, pitch, altitude, climb) = 47 inputs. An inherited eye gene sets the field of view, cone width and sight range |
 | brain | `sim/brain.py` | `hidden = act(inputs·W_ih + prev_hidden·W_hh + b)`, `motors = tanh(hidden·W_ho + inputs·W_io + b)`. Optional Oja plasticity rewires `W_ih` (and optionally `W_hh`) during life |
 | body | `sim/world.py` | thrust accelerates along the facing direction (less for heavier bodies), yaw/pitch turn; drag pulls velocity toward the local current; eating plankton (and, with carnivory on, swimmers you outweigh 1.3 to 1), metabolism ∝ mass^0.75, collisions, starvation |
 | life cycle | `sim/ecology.py` | brain upkeep cost, death by old age, reproduction with mutation, random newcomers if the population drops too low |
@@ -98,7 +100,10 @@ neurons. Masks record which neurons and which connections exist. Mutation
 perturbs weights and can add or remove connections and hidden neurons
 (NEAT-like, but with a fixed upper size so the population stays vectorized).
 What a brain learns during its life via plasticity is not inherited. One more
-gene sets **energy capacity** (fat storage). Mass = lean body + fat storage +
+gene sets **energy capacity** (fat storage), and an **eye** gene works like a
+lens's focal length: it scales the field of view and cone width together, so an
+eye can evolve wide-angle (sees all around, not far) or telephoto (a narrow
+view that reaches farther). Mass = lean body + fat storage +
 hidden neurons, relative to a standard newcomer; size, metabolism, speed and
 who can eat whom all follow from it.
 
@@ -107,7 +112,7 @@ who can eat whom all follow from it.
 ```
 sim/config.py    every setting, grouped (world, body, predation, senses, brain, mutation, ecology); drives the settings UI
 sim/world.py     physical world: water, seafloor, boulders, currents, plankton, bodies
-sim/senses.py    perception: vision cones + boundary rays + body senses -> input vector
+sim/senses.py    perception: vision cones (closeness + size, eye gene) + body senses -> inputs
 sim/genome.py    genotypes: masked weights, random creation, inheritance, structural mutation
 sim/brain.py     phenotypes: running networks, activations, plasticity, inspection
 sim/ecology.py   open-ended life cycle tying it together; stats; save/load
@@ -132,6 +137,9 @@ automatically. Mark it `live=True` only if the code reads it every tick.
 - **Bigger brains:** `brain.max_hidden` sets the ceiling; `ecology.neuron_cost`
   and `connection_cost` decide whether evolution actually uses it.
 - **Sharper senses:** more `senses.rays_h` / `rays_v` with a narrower `cone_deg`.
+  The eye gene already lets evolution trade field of view against reach;
+  `senses.eye_min` / `eye_max` bound it and `senses.zoom_range_exp` sets how
+  much farther a narrow eye sees.
 - **Directions to try:** sexual reproduction (crossover between masked genomes),
   seasonal or migrating blooms, a "smell" gradient channel, curiosity-style
   intrinsic signals for plasticity, tracking species over time (the specimen

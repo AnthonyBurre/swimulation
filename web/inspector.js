@@ -1,7 +1,7 @@
 // Swimmer panel, brain view: live picture of the selected swimmer's network.
 //
 //   inputs (left)                 hidden neurons (middle)      motors (right)
-//   3-4 "retinas" - one per channel, each a rays_h x rays_v grid of sensors
+//   2 "retinas" (closeness, size), each a rays_h x rays_v grid of sensors
 //   (bottom row looks down, left column looks left) + 5 body senses.
 //
 // Edges are sparse [source, target, weight] lists from the server. In
@@ -11,7 +11,7 @@ import { $ } from './api.js';
 
 const cv = $('brainCanvas');
 const tip = $('brainTip');
-const CH_COLORS = [[91, 209, 139], [245, 158, 63], [154, 167, 255], [224, 93, 93]];
+const CLOSE = [214, 226, 240];
 const POS = [245, 158, 63], NEG = [106, 168, 255];
 
 let W = null;          // static world info (sensor layout, motor names)
@@ -136,9 +136,9 @@ function draw() {
       const [cx, cy] = g.inPos(c * g.K + k);
       ctx.fillStyle = '#0f2231';
       ctx.fillRect(cx - g.cs / 2 + 0.5, cy - g.cs / 2 + 0.5, g.cs - 1, g.cs - 1);
-      const signed = name === 'size';         // + heavier (orange), - lighter (blue)
+      const signed = name === 'size';         // + bigger than me (orange), - smaller (blue)
       if (signed ? v !== 0 : v > 0) {
-        const col = signed ? (v > 0 ? POS : NEG) : CH_COLORS[c];
+        const col = signed ? (v > 0 ? POS : NEG) : CLOSE;
         ctx.fillStyle = rgba(col, 0.15 + 0.85 * Math.abs(v));
         ctx.fillRect(cx - g.cs / 2 + 0.5, cy - g.cs / 2 + 0.5, g.cs - 1, g.cs - 1);
       }
@@ -221,7 +221,8 @@ function hitTest(mx, my) {
       const row = L.rays_v - 1 - rowFromTop, i = c * g.K + row * L.rays_h + col;
       const v = brain.inputs[i];
       const reading = L.channels[c] === 'size'
-        ? (v === 0 ? 'no swimmer' : `swimmer ${Math.pow(2, Math.atanh(Math.max(-0.999, Math.min(0.999, v)))).toFixed(2)}× my mass`)
+        ? (v === 0 ? 'nothing, or my size' : v >= 0.999 ? 'rock, wall, floor or surface'
+          : `${Math.pow(2, 2 * Math.atanh(v)).toFixed(2)}× my mass`)
         : `closeness ${v.toFixed(2)}`;
       return `<b>${L.channels[c]}</b> sensor, column ${col + 1}/${L.rays_h}, row ${row + 1}/${L.rays_v} (1 = lowest)<br>${reading}`;
     }

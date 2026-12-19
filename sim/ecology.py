@@ -13,7 +13,8 @@ and per connection, so network size is under selection too.
 
 Body mass = lean body + fat storage (the energy-capacity gene) + brain (hidden
 neurons), relative to a standard newcomer. Mass sets size, metabolism, speed,
-and with carnivory on, who can eat whom.
+and with carnivory on, who can eat whom. The eye gene sets each swimmer's
+field of view, cone width and sight range (senses.py).
 """
 
 import json
@@ -23,7 +24,7 @@ import numpy as np
 from .brain import Brains
 from .config import SimConfig, from_dict, to_dict
 from .genome import GenomeBank
-from .senses import Senses
+from .senses import Senses, eye_limits
 from .world import MOTORS, World
 
 SAMPLE_EVERY = 50
@@ -48,7 +49,7 @@ class Ecosystem:
         self.next_uid = 0
         self.births = self.starved = self.died_old = self.newcomers = self.eaten = 0
         self.history = {k: [] for k in ("population", "mean generation", "food/agent/1k",
-                                        "mean neurons", "mean connections", "mean mass")}
+                                        "mean neurons", "mean connections", "mean mass", "mean eye")}
         self._food = self._agent_ticks = 0
         self._spawn_newcomers(min(cfg.ecology.initial, N))
 
@@ -63,6 +64,7 @@ class Ecosystem:
         self.offspring[idx] = 0
         self.n_neurons[idx], self.n_conns[idx] = self.genomes.counts(idx)
         self.world.cap[idx] = self.genomes.cap[idx]
+        self.senses.eye[idx] = self.genomes.eye[idx]
         self.brains.install(idx)
         self.world.color[idx] = self.genomes.colors(idx)
 
@@ -86,7 +88,8 @@ class Ecosystem:
         kids = free[:k]
         w.energy[parents] -= e.child_energy
         b = self.cfg.body
-        self.genomes.inherit(kids, parents, self.cfg.mutation, rng, (b.cap_min, b.cap_max))
+        self.genomes.inherit(kids, parents, self.cfg.mutation, rng, (b.cap_min, b.cap_max),
+                             eye_limits(self.cfg.senses))
         w.spawn(kids, pos=w.pos[parents] + rng.normal(0, 1.5, (k, 3)), energy=e.child_energy)
         self._register(kids, parents)
         self.offspring[parents] += 1                 # parents are distinct, so no double counting
@@ -130,6 +133,7 @@ class Ecosystem:
         h["mean neurons"].append(round(float(self.n_neurons[al].mean()), 2) if any_ else 0)
         h["mean connections"].append(round(float(self.n_conns[al].mean()), 1) if any_ else 0)
         h["mean mass"].append(round(float(self.world.mass[al].mean()), 3) if any_ else 0)
+        h["mean eye"].append(round(float(self.senses.eye[al].mean()), 3) if any_ else 0)
         self._food = self._agent_ticks = 0
         for v in h.values():
             del v[:-600]
@@ -147,7 +151,9 @@ class Ecosystem:
                       "neurons (mean / max)": f"{self.n_neurons[al].mean():.1f} / {self.n_neurons[al].max()}",
                       "connections (mean)": round(float(self.n_conns[al].mean()), 1),
                       "mass (mean / max)": f"{w.mass[al].mean():.2f} / {w.mass[al].max():.2f}",
-                      "energy capacity (mean)": round(float(w.cap[al].mean()))})
+                      "energy capacity (mean)": round(float(w.cap[al].mean())),
+                      "eye gene (mean / range)": f"{self.senses.eye[al].mean():.2f} / "
+                                                 f"{self.senses.eye[al].min():.2f}–{self.senses.eye[al].max():.2f}"})
             if self.cfg.brain.plasticity != "none":
                 s["learning rate (mean)"] = round(float(self.brains.eta[al].mean()), 4)
         s["plankton available"] = int(w.food_active.sum())
@@ -191,8 +197,9 @@ class Ecosystem:
         eco = cls.__new__(cls)
         saved = json.loads(str(d["config"]))
         cfg = from_dict(saved)
-        if "size_sense" not in saved.get("senses", {}):
-            cfg.senses.size_sense = False     # saved before the size channel existed: keep its input layout
+        if "food_mass" not in saved.get("senses", {}):
+            raise SystemExit(f"{path} was saved before the two-channel retina (closeness + size) and its "
+                             "brains are wired for the old sensor layout, so it can't be loaded")
         cfg.ecology.initial = 0
         eco.__init__(cfg)
         n = min(len(d["neuron"]), eco.world.N)

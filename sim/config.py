@@ -29,7 +29,7 @@ class WorldConfig:
     terrain_res: int = 64
     n_obstacles: int = knob(14, "Boulders", lo=0, hi=60, step=1,
                             help="Number of spherical rocks resting on the seafloor. Swimmers bounce off them "
-                                 "and see them on the obstacle channel")
+                                 "and see them as bigger than anything alive")
     drag: float = knob(0.12, "Water drag", lo=0.02, hi=0.5, step=0.01, live=True,
                        help="Fraction of velocity (relative to the water) lost per tick. Higher drag means "
                             "slower top speed and quicker stops")
@@ -123,25 +123,38 @@ class PredationConfig:
 
 @dataclass
 class SensorConfig:
-    """What each swimmer can perceive."""
+    """What each swimmer can perceive. Each sensor cone reports two things about the nearest thing
+    inside it: how close it is and how big it is compared with the viewer. The field of view, cone
+    width and sight range below are for an eye gene of 1 (every random newcomer); each swimmer's
+    inherited eye gene scales them."""
     rays_h: int = knob(7, "Sensors across", lo=1, hi=25, step=1,
-                       help="Columns in the vision grid. Each sensor adds 3 inputs (food, swimmer, obstacle), "
-                            "plus 1 for swimmer size if that is on")
+                       help="Columns in the vision grid. Each sensor adds 2 inputs (closeness, size)")
     rays_v: int = knob(3, "Sensors up/down", lo=1, hi=11, step=1,
                        help="Rows in the vision grid. 1 gives a single horizontal band")
     fov_h_deg: float = knob(140.0, "Horizontal field of view", lo=10, hi=360, step=5,
-                            help="Total left-to-right angle covered by the sensor grid, in degrees")
+                            help="Total left-to-right angle covered by the sensor grid, in degrees, for an eye "
+                                 "gene of 1")
     fov_v_deg: float = knob(70.0, "Vertical field of view", lo=0, hi=180, step=5,
-                            help="Total down-to-up angle covered by the sensor grid, in degrees")
+                            help="Total down-to-up angle covered by the sensor grid, in degrees, for an eye "
+                                 "gene of 1")
     ray_range: float = knob(25.0, "Sight range", lo=5, hi=100, step=1,
-                            help="Farthest distance a sensor can detect anything. Readings go from 1 (touching) "
-                                 "to 0 (at this range)")
-    size_sense: bool = knob(True, "See swimmer size",
-                            help="Add a fourth retina: for each sensor that sees a swimmer, how heavy it is "
-                                 "compared with the viewer (+ heavier, - lighter). Adds one input per sensor")
+                            help="Farthest distance a sensor can detect anything, for an eye gene of 1. "
+                                 "Closeness goes from 1 (touching) to 0 (at this range)")
     cone_deg: float = knob(22.0, "Sensor cone half-angle", lo=2, hi=60, step=1,
-                           help="Each sensor sees objects within this angle of its axis. Wide cones overlap "
-                                "and leave no blind spots; narrow cones are more precise")
+                           help="Each sensor sees objects within this angle of its axis, for an eye gene of 1. "
+                                "Wide cones overlap and leave no blind spots; narrow cones are more precise")
+    food_mass: float = knob(0.05, "Apparent mass of plankton", lo=0.001, hi=2, step=0.005, live=True,
+                            help="How heavy plankton looks on the size channel, relative to a standard swimmer. "
+                                 "Small values make it read as 'much smaller than me' to everyone")
+    eye_min: float = knob(0.25, "Narrowest eye", lo=0.05, hi=1, step=0.05, live=True,
+                          help="Lower limit of the eye gene: a telephoto eye with this fraction of the standard "
+                               "field of view and cone width")
+    eye_max: float = knob(2.5, "Widest eye", lo=1, hi=10, step=0.1, live=True,
+                          help="Upper limit of the eye gene: a wide-angle eye. Also capped so the view stays "
+                               "within 360° × 180°")
+    zoom_range_exp: float = knob(0.5, "Sight range trade-off", lo=0, hi=1, step=0.05, live=True,
+                                 help="Sight range scales with (eye gene) ^ -this, so narrow eyes see farther "
+                                      "and wide eyes see nearer. 0: every eye sees equally far")
 
 
 @dataclass
@@ -197,6 +210,9 @@ class MutationConfig:
     cap_sigma: float = knob(0.05, "Energy-capacity gene mutation", lo=0, hi=1, step=0.01, live=True,
                             help="Size of the random change to the energy-capacity gene each birth, as a "
                                  "fraction (0.05 = about ±5%)")
+    eye_sigma: float = knob(0.05, "Eye gene mutation", lo=0, hi=1, step=0.01, live=True,
+                            help="Size of the random change to the eye gene (field of view and cone width) "
+                                 "each birth, as a fraction (0.05 = about ±5%)")
     eta_sigma: float = knob(0.2, "Learning-rate gene mutation", lo=0, hi=2, step=0.01, live=True,
                             help="Size of the random nudge to the plasticity learning-rate gene each birth. "
                                  "Only matters when plasticity is on")

@@ -10,12 +10,13 @@ the most numerous get a card each, named <run>-<rank>.svg. A card shows:
       neurons in the middle, motors at the bottom; strongest connections only
       (sepia excites, indigo inhibits)
     - the body standing on its tail on the bottom half, with a leader from its
-      brain up to the diagram, and notes on mass, energy store and what the
-      eye is mostly used for
+      brain up to the diagram, and notes on mass, energy store and the
+      shape of its eye (field of view and sight range)
     - the run, the species' share of the population and its median generation
 
 Every card is drawn at the same scale (--unit), and cards made together share
-one size, so they can be set side by side with their baselines level.
+one size, so they can be set side by side with their baselines level. A ticket-style
+border runs round the edge.
 Plain SVG with no external resources, so it renders on GitHub.
 """
 
@@ -31,7 +32,8 @@ from .genome import MATRICES
 
 PAPER, INK, FADED, RULE = "#efe3c4", "#3f2c1b", "#7f6547", "#c9b48a"
 EXCITE, INHIBIT = "#8e3b1c", "#33507a"
-WASH = {"food": "#6f8f55", "swimmer": "#a5582c", "obstacle": "#77587f", "size": "#9a7a3a", "body": "#5f6670"}
+WASH = {"closeness": "#4f7a86", "size": "#9a7a3a", "body": "#5f6670",
+        "food": "#6f8f55", "swimmer": "#a5582c", "obstacle": "#77587f"}
 SCRIPT = "'Snell Roundhand','Apple Chancery','Segoe Script','URW Chancery L',Georgia,serif"
 HAND = "'Apple Chancery','Segoe Print','URW Chancery L',Georgia,serif"
 SERIF = "Georgia,'Times New Roman',serif"
@@ -87,7 +89,7 @@ def describe(eco, slot, members, pop, run, rank):
         eta=float(eco.brains.eta[slot]) if plastic else None,
         share=members.size / pop, count=members.size, pop=pop,
         gen=int(np.median(eco.generation[members])), rgb=tuple(w.color[slot]),
-        agent_radius=cfg.world.agent_radius)
+        agent_radius=cfg.world.agent_radius, **L.eye_info(slot))
 
 
 # ---------------------------------------------------------------- drawing helpers
@@ -307,6 +309,31 @@ def unclash(notes, fixed=(), pad=6):
     return notes
 
 
+MARGIN = 26                     # room around the card's content for the border
+
+
+def border(W, H, inset=19, r=12, gap=5.5):
+    """A printed edge, like a ticket's: a strip of short ticks along each side, and inside it a
+    ruled frame with cut-in corners and a dot in each notch."""
+    out = [f'<g stroke="{INK}" stroke-opacity="0.75" filter="url(#ink)">']
+    d = []
+    for i in range(int((W - 2 * inset - 2 * r) / gap) + 1):
+        x = inset + r + i * gap
+        d.append(f"M{x:.1f},5v8M{x:.1f},{H - 13:.1f}v8")
+    for i in range(int((H - 2 * inset - 2 * r) / gap) + 1):
+        y = inset + r + i * gap
+        d.append(f"M5,{y:.1f}h8M{W - 13:.1f},{y:.1f}h8")
+    out.append(f'<path d="{"".join(d)}" stroke-width="1.1"/>')
+    x0, y0, x1, y1 = inset, inset, W - inset, H - inset
+    out.append(f'<path d="M{x0 + r},{y0} H{x1 - r} A{r},{r} 0 0 0 {x1},{y0 + r} V{y1 - r} '
+               f'A{r},{r} 0 0 0 {x1 - r},{y1} H{x0 + r} A{r},{r} 0 0 0 {x0},{y1 - r} V{y0 + r} '
+               f'A{r},{r} 0 0 0 {x0 + r},{y0} Z" fill="none" stroke-width="1.4"/>')
+    out.append("</g>")
+    out += [f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2.2" fill="{INK}"/>'
+            for x, y in ((x0 + 4, y0 + 4), (x1 - 4, y0 + 4), (x0 + 4, y1 - 4), (x1 - 4, y1 - 4))]
+    return "\n".join(out)
+
+
 def card_size(specs, unit):
     """Width and height shared by a batch of cards, so they line up side by side at one scale."""
     r = unit * np.cbrt(max(sp["mass"] for sp in specs))
@@ -318,12 +345,16 @@ def card(sp, unit, W, H):
     """One species: its brain laid open on the top half, the body standing on its tail below,
     with a leader from the body's brain up to the diagram."""
     cx, base = W / 2, H - 56
-    s = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W:.0f}" height="{H:.0f}" viewBox="0 0 {W:.0f} {H:.0f}">',
+    TW, TH = W + 2 * MARGIN, H + 2 * MARGIN
+    s = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{TW:.0f}" height="{TH:.0f}" '
+         f'viewBox="0 0 {TW:.0f} {TH:.0f}">',
          defs(),
-         f'<rect width="{W:.0f}" height="{H:.0f}" fill="{PAPER}"/>',
-         f'<rect width="{W:.0f}" height="{H:.0f}" filter="url(#foxing)"/>',
-         f'<rect width="{W:.0f}" height="{H:.0f}" filter="url(#paper)"/>',
-         f'<rect width="{W:.0f}" height="{H:.0f}" fill="url(#vignette)"/>']
+         f'<rect width="{TW:.0f}" height="{TH:.0f}" fill="{PAPER}"/>',
+         f'<rect width="{TW:.0f}" height="{TH:.0f}" filter="url(#foxing)"/>',
+         f'<rect width="{TW:.0f}" height="{TH:.0f}" filter="url(#paper)"/>',
+         f'<rect width="{TW:.0f}" height="{TH:.0f}" fill="url(#vignette)"/>',
+         border(TW, TH),
+         f'<g transform="translate({MARGIN},{MARGIN})">']
 
     # who this is
     s.append(text(cx, 34, sp["habitat"].upper(), 11, FADED, "middle", SERIF, extra='letter-spacing="2.5"'))
@@ -372,11 +403,10 @@ def card(sp, unit, W, H):
     tally_box = (lx + 6, NOTE_TOP - 14, lx + 10 + max(len(t) for t in tally) * 7, NOTE_TOP + 17 * len(tally))
 
     # notes on the body
-    top_sense = max((k for k in sp["attention"] if k != "body"), key=lambda k: sp["attention"][k])
     left, right = a["left"] - 14, a["right"] + 14
     notes = unclash([
         [*a["eye"], right, a["top"] + 4,
-         [f"eye chiefly for {top_sense}", f"{sp['attention'][top_sense]:.0%} of its attention"], "right"],
+         [f"eye {sp['eye_deg'][0]}° × {sp['eye_deg'][1]}°", f"sees {sp['sight']:.0f} world units"], "right"],
         [*a["belly"], right, a["belly"][1] + 26, [f"fat store {sp['cap']:,.0f}"], "right"],
         [*a["flank"], left, a["flank"][1] + 30, [f"mass {sp['mass']:.2f}", "× a newcomer's"], "left"],
     ], fixed=[tally_box])
@@ -385,7 +415,7 @@ def card(sp, unit, W, H):
 
     s.append(text(cx, H - 22, "sepia excites · indigo inhibits · darker sensors matter more", 11.5, FADED,
                   "middle", SERIF, "italic"))
-    s.append("</svg>")
+    s.append("</g></svg>")
     return "\n".join(s)
 
 

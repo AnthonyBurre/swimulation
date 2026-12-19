@@ -36,6 +36,7 @@ class GenomeBank:
         self.neuron = np.zeros((capacity, H), bool)
         self.eta = np.zeros(capacity, np.float32)   # learning-rate gene (used if plasticity is on)
         self.cap = np.zeros(capacity, np.float32)   # energy-capacity gene (fat storage -> body size)
+        self.eye = np.ones(capacity, np.float32)    # eye gene: field of view and cone width (focal length)
         size = sum(int(np.prod(s)) for s in self.shapes.values())
         self._proj = np.random.default_rng(seed + 12345).normal(size=(size, 2)).astype(np.float32)
 
@@ -90,18 +91,19 @@ class GenomeBank:
         self.b_o[idx] = 0
         self.eta[idx] = rng.normal(0, 1, n) if c.plasticity != "none" else 0
         self.cap[idx] = cap
+        self.eye[idx] = 1.0
 
-    def inherit(self, children, parents, m: MutationConfig, rng, cap_range=(50.0, 1500.0)):
+    def inherit(self, children, parents, m: MutationConfig, rng, cap_range=(50.0, 1500.0), eye_range=(0.25, 2.5)):
         """Copy parents' genomes into child slots, then mutate them."""
         for k in MATRICES:
             self.W[k][children] = self.W[k][parents]
             self.M[k][children] = self.M[k][parents]
-        for arr in (self.b_h, self.b_o, self.neuron, self.eta, self.cap):
+        for arr in (self.b_h, self.b_o, self.neuron, self.eta, self.cap, self.eye):
             arr[children] = arr[parents]
-        self.mutate(np.asarray(children, np.int64), m, rng, cap_range)
+        self.mutate(np.asarray(children, np.int64), m, rng, cap_range, eye_range)
 
     # ---------------------------------------------------------------- mutation
-    def mutate(self, idx, m: MutationConfig, rng, cap_range=(50.0, 1500.0)):
+    def mutate(self, idx, m: MutationConfig, rng, cap_range=(50.0, 1500.0), eye_range=(0.25, 2.5)):
         if idx.size == 0:
             return
         for k in MATRICES:
@@ -118,6 +120,9 @@ class GenomeBank:
             self.cap[idx] *= np.exp(rng.normal(0, m.cap_sigma, idx.size)).astype(np.float32)
         lo, hi = cap_range
         self.cap[idx] = np.clip(self.cap[idx], lo, max(lo, hi))
+        if m.eye_sigma > 0:   # multiplicative too: halving and doubling the view are equally likely
+            self.eye[idx] *= np.exp(rng.normal(0, m.eye_sigma, idx.size)).astype(np.float32)
+        self.eye[idx] = np.clip(self.eye[idx], *eye_range)
         for i in idx:
             if rng.random() < m.add_neuron:
                 self._add_neuron(i, rng)
@@ -199,7 +204,7 @@ class GenomeBank:
         d = {f"W_{k}": self.W[k][idx] for k in MATRICES}
         d.update({f"M_{k}": self.M[k][idx] for k in MATRICES})
         d.update(b_h=self.b_h[idx], b_o=self.b_o[idx], neuron=self.neuron[idx], eta=self.eta[idx],
-                 cap=self.cap[idx])
+                 cap=self.cap[idx], eye=self.eye[idx])
         return d
 
     def load(self, idx, d, default_cap=400.0):
@@ -209,3 +214,4 @@ class GenomeBank:
         self.b_h[idx], self.b_o[idx] = d["b_h"], d["b_o"]
         self.neuron[idx], self.eta[idx] = d["neuron"], d["eta"]
         self.cap[idx] = d["cap"] if "cap" in d else default_cap   # saves from before the capacity gene
+        self.eye[idx] = d["eye"] if "eye" in d else 1.0
