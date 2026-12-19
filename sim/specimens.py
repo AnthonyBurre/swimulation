@@ -1,19 +1,21 @@
-"""Specimen journal: a naturalist's notebook page of evolved species, as SVG.
+"""Specimen cards: one SVG per evolved species, for the README or anywhere else.
 
-    uv run python -m sim.specimens runs/long/*.npz --out docs/specimens/journal.svg
+    uv run python -m sim.specimens runs/*.npz --per-run 1 --out-dir docs/specimens
 
 For each saved run, the living population is grouped into species by genome
-similarity (swimmers whose wiring is close to a common "type specimen"). The
-most numerous species are drawn side by side on one page:
+similarity (swimmers whose wiring is close to a common "type specimen"), and
+the most numerous get a card each, named <run>-<rank>.svg. A card shows:
 
-    - each body standing on its tail, all to the same scale, so relative
-      sizes read at a glance (ruler on the left, in world units)
-    - notes with leader lines: brain, energy store, mass, what the eye is for
-    - beneath it, the "dissected" brain: sensor retinas at the top, hidden
+    - the brain laid open on the top half: sensor grids at the top, hidden
       neurons in the middle, motors at the bottom; strongest connections only
       (sepia excites, indigo inhibits)
-    - the species name, its share of the population and its median generation
+    - the body standing on its tail on the bottom half, with a leader from its
+      brain up to the diagram, and notes on mass, energy store and what the
+      eye is mostly used for
+    - the run, the species' share of the population and its median generation
 
+Every card is drawn at the same scale (--unit), and cards made together share
+one size, so they can be set side by side with their baselines level.
 Plain SVG with no external resources, so it renders on GitHub.
 """
 
@@ -33,9 +35,7 @@ WASH = {"food": "#6f8f55", "swimmer": "#a5582c", "obstacle": "#77587f", "size": 
 SCRIPT = "'Snell Roundhand','Apple Chancery','Segoe Script','URW Chancery L',Georgia,serif"
 HAND = "'Apple Chancery','Segoe Print','URW Chancery L',Georgia,serif"
 SERIF = "Georgia,'Times New Roman',serif"
-COL = 330                       # width of one specimen column
 MAX_EDGES = 90
-ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"]
 
 
 # ---------------------------------------------------------------- species
@@ -66,23 +66,8 @@ def species(eco, max_species=6):
     return out, len(alive)
 
 
-# ---------------------------------------------------------------- naming
-HUES = [(0.04, "ruber"), (0.11, "aurantius"), (0.19, "aureus"), (0.45, "viridis"), (0.55, "cyaneus"),
-        (0.72, "caeruleus"), (0.85, "purpureus"), (0.95, "roseus"), (1.01, "ruber")]
-
-
-def binomial(neurons, mass, rgb):
-    """Genus from brain size, species from lineage colour, and a size word when it stands out."""
-    genus = ("Reflexichthys" if neurons == 0 else "Paucineurus" if neurons <= 4
-             else "Mediocerebrus" if neurons <= 12 else "Megacerebrus")
-    hue = colorsys.rgb_to_hsv(*rgb)[0]
-    colour = next(n for h, n in HUES if hue < h)
-    size = "minimus" if mass < 0.8 else "" if mass < 1.25 else "robustus" if mass < 1.6 else "gigas"
-    return " ".join(x for x in (genus, colour, size) if x)
-
-
 # ---------------------------------------------------------------- specimen data
-def describe(eco, slot, members, pop, run):
+def describe(eco, slot, members, pop, run, rank):
     g, w, cfg, L = eco.genomes, eco.world, eco.cfg, eco.senses
     M = {k: g.M[k][slot] for k in MATRICES}
     Wt = {k: g.W[k][slot] * M[k] for k in MATRICES}
@@ -95,14 +80,14 @@ def describe(eco, slot, members, pop, run):
     neurons = int(eco.n_neurons[slot])
     mass = float(w.mass[slot])
     return dict(
-        run=run, habitat="sea with carnivores" if cfg.predation.enabled else "sea without carnivores", M=M, W=Wt, chans=chans, K=K, rh=cfg.senses.rays_h, rv=cfg.senses.rays_v,
+        run=run, rank=rank, habitat="sea with carnivores" if cfg.predation.enabled else "sea without carnivores", M=M, W=Wt, chans=chans, K=K, rh=cfg.senses.rays_h, rv=cfg.senses.rays_v,
         proprio=list(L.layout()["proprio"]), out_w=out_w, attention=dict(zip(chans + ["body"], att)),
         hidden=np.flatnonzero(g.neuron[slot]), neurons=neurons, conns=int(eco.n_conns[slot]),
         direct=int(M["io"].sum()), mass=mass, cap=float(w.cap[slot]),
         eta=float(eco.brains.eta[slot]) if plastic else None,
         share=members.size / pop, count=members.size, pop=pop,
         gen=int(np.median(eco.generation[members])), rgb=tuple(w.color[slot]),
-        name=binomial(neurons, mass, w.color[slot]), agent_radius=cfg.world.agent_radius)
+        agent_radius=cfg.world.agent_radius)
 
 
 # ---------------------------------------------------------------- drawing helpers
@@ -291,120 +276,115 @@ def brain(sp, x0, y0, w):
     return "\n".join(s), my + 22
 
 
-# ---------------------------------------------------------------- the page
+# ---------------------------------------------------------------- the card
+PAD = 18
+BRAIN_TOP = 128                 # top of the sensor grids
+NOTE_TOP = 360                  # first line of the brain note, under the diagram
+FISH_TOP = 412                  # the tallest fish in a batch starts here
+
+
 def note_box(nt, size=14.5):
-    """Rough ink box (x0, y0, x1, y1) of a note's text, for keeping neighbours apart."""
-    _, _, x, y, lines, side, _ = nt
+    """Rough ink box (x0, y0, x1, y1) of a note's text, for keeping notes apart."""
+    _, _, x, y, lines, side = nt
     w = max(len(ln) for ln in lines) * 0.5 * size
     x0 = x - 4 - w if side == "left" else x + 4
     return x0, y - size + 4, x0 + w, y + 6 + (len(lines) - 1) * (size + 1.5)
 
 
-def unclash(notes, pad=6):
-    """Nudge notes down until no two text boxes overlap (big bodies push notes into the next column)."""
+def unclash(notes, fixed=(), pad=6):
+    """Nudge notes down until no text box overlaps another note or a fixed box."""
     for _ in range(100):
         moved = False
         for a in range(len(notes)):
-            for b in range(a + 1, len(notes)):
-                A, B = note_box(notes[a]), note_box(notes[b])
+            A = note_box(notes[a])
+            for B in [note_box(n) for n in notes[:a]] + list(fixed):
                 if A[0] < B[2] + pad and B[0] < A[2] + pad and A[1] < B[3] + pad and B[1] < A[3] + pad:
-                    lower = notes[b] if (notes[b][6], notes[b][3]) > (notes[a][6], notes[a][3]) else notes[a]
-                    other = notes[a] if lower is notes[b] else notes[b]
-                    lower[3] += note_box(other)[3] + pad - note_box(lower)[1]
+                    notes[a][3] += B[3] + pad - A[1]
+                    A = note_box(notes[a])
                     moved = True
         if not moved:
             break
     return notes
 
 
-def journal(specs, title):
-    n = len(specs)
-    margin, ruler = 70, 40
-    Wd = margin * 2 + ruler + n * COL
-    max_mass = max(sp["mass"] for sp in specs)
-    unit = min(56.0, 310 / (4.35 * np.cbrt(max_mass)))          # px body radius at mass 1; tallest fits 310px
-    fish_top = 165
-    base = fish_top + 4.35 * unit * np.cbrt(max_mass) + 40
-    brain_top = base + 175
-    Hd = brain_top + 290
+def card_size(specs, unit):
+    """Width and height shared by a batch of cards, so they line up side by side at one scale."""
+    r = unit * np.cbrt(max(sp["mass"] for sp in specs))
+    W = max(440, 2 * (1.35 * r + 168))
+    return W, FISH_TOP + 4.35 * r + 56
 
-    s = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{Wd}" height="{Hd}" viewBox="0 0 {Wd} {Hd}">',
+
+def card(sp, unit, W, H):
+    """One species: its brain laid open on the top half, the body standing on its tail below,
+    with a leader from the body's brain up to the diagram."""
+    cx, base = W / 2, H - 56
+    s = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W:.0f}" height="{H:.0f}" viewBox="0 0 {W:.0f} {H:.0f}">',
          defs(),
-         f'<rect width="{Wd}" height="{Hd}" fill="{PAPER}"/>',
-         f'<rect width="{Wd}" height="{Hd}" filter="url(#foxing)"/>',
-         f'<rect width="{Wd}" height="{Hd}" filter="url(#paper)"/>',
-         f'<rect width="{Wd}" height="{Hd}" fill="url(#vignette)"/>',
-         f'<line x1="{margin - 18}" y1="0" x2="{margin - 18}" y2="{Hd}" stroke="#b5552f" stroke-opacity="0.35"/>']
-    s.append(text(Wd / 2, 66, title, 44, INK, "middle", SCRIPT))
-    s.append(text(Wd / 2, 98, "the commonest forms in each population, drawn to one scale, with their brains laid open",
-                  16, FADED, "middle", SERIF, "italic"))
-    s.append(f'<path d="M{Wd / 2 - 160},{106} q160,8 320,0" fill="none" stroke="{INK}" stroke-width="0.7" '
-             f'filter="url(#ink)"/>')
+         f'<rect width="{W:.0f}" height="{H:.0f}" fill="{PAPER}"/>',
+         f'<rect width="{W:.0f}" height="{H:.0f}" filter="url(#foxing)"/>',
+         f'<rect width="{W:.0f}" height="{H:.0f}" filter="url(#paper)"/>',
+         f'<rect width="{W:.0f}" height="{H:.0f}" fill="url(#vignette)"/>']
 
-    # ruler in world units
-    rx = margin + 8
-    px_per_unit = unit / specs[0]["agent_radius"]
+    # who this is
+    s.append(text(cx, 34, sp["habitat"].upper(), 11, FADED, "middle", SERIF, extra='letter-spacing="2.5"'))
+    s.append(text(cx, 62, f"{sp['run']}, species {sp['rank']}", 21, INK, "middle", SERIF, "italic"))
+    s.append(text(cx, 84, f"{sp['count']} of {sp['pop']} living · generation ~{sp['gen']}",
+                  13, FADED, "middle", SERIF, "italic"))
+
+    # the brain, and a brace beneath it for the leader to hang from
+    g, bottom = brain(sp, PAD, BRAIN_TOP, W - 2 * PAD)
+    s.append(g)
+    lx, by = cx - 40, bottom + 12
+    s.append(f'<path d="M{cx - 120:.1f},{by - 6:.1f} q0,6 6,6 H{lx - 6:.1f} q6,0 6,6 q0,-6 6,-6 '
+             f'H{cx + 114:.1f} q6,0 6,-6" fill="none" stroke="{INK}" stroke-width="0.7" filter="url(#ink)"/>')
+
+    # the body, on a baseline, with a ruler in world units
+    r = unit * np.cbrt(sp["mass"])
+    body, a = fish_upright(cx, base, r, wash(sp["rgb"]), "")
+    s.append(body)
+    rx, ppu = PAD + 8, unit / sp["agent_radius"]
     s.append(f'<g filter="url(#ink)" stroke="{INK}" stroke-width="0.8">'
-             f'<line x1="{rx}" y1="{base}" x2="{rx}" y2="{fish_top}"/>')
+             f'<line x1="{rx}" y1="{base}" x2="{rx}" y2="{FISH_TOP:.1f}"/>')
     u = 0
-    while base - u * px_per_unit >= fish_top:
-        y = base - u * px_per_unit
+    while base - u * ppu >= FISH_TOP:
+        y = base - u * ppu
         s.append(f'<line x1="{rx}" y1="{y:.1f}" x2="{rx + (8 if u % 5 == 0 else 4)}" y2="{y:.1f}"/>')
         u += 1
     s.append("</g>")
-    s.append(text(rx - 6, base + 4, "0", 12, FADED, "end", SERIF, "italic"))
-    s.append(text(rx - 6, base - 5 * px_per_unit + 4, "5", 12, FADED, "end", SERIF, "italic"))
-    s.append(f'<text transform="translate({rx - 14},{(base + fish_top) / 2}) rotate(-90)" font-family="{SERIF}" '
-             f'font-size="12" font-style="italic" fill="{FADED}" text-anchor="middle">world units</text>')
-    s.append(f'<path d="M{margin + ruler - 10},{base} L{Wd - margin + 10},{base}" stroke="{INK}" stroke-width="0.9" '
-             f'filter="url(#ink)"/>')
+    s.append(f'<text transform="translate({rx - 6},{base - 2}) rotate(-90)" font-family="{SERIF}" font-size="11" '
+             f'font-style="italic" fill="{FADED}">{u - 1} world units</text>')
+    s.append(f'<path d="M{PAD},{base} L{W - PAD},{base}" stroke="{INK}" stroke-width="0.9" filter="url(#ink)"/>')
 
-    notes = []
-    for i, sp in enumerate(specs):
-        x0 = margin + ruler + i * COL
-        cx = x0 + COL / 2
-        r = unit * np.cbrt(sp["mass"])
-        body, a = fish_upright(cx, base, r, wash(sp["rgb"]), ROMAN[i])
-        s.append(body)
+    # leader from the body's brain up to the diagram, with the brain's tally beside it
+    fx, fy = a["brain"]
+    s.append(f'<path d="M{lx:.1f},{by + 6:.1f} V{NOTE_TOP + 46} C{lx:.1f},{NOTE_TOP + 66} {fx:.1f},{fy - 24:.1f} '
+             f'{fx:.1f},{fy:.1f}" fill="none" stroke="{INK}" stroke-width="0.6" filter="url(#ink)"/>')
+    s.append(f'<circle cx="{fx:.1f}" cy="{fy:.1f}" r="1.4" fill="{INK}"/>')
+    nb = sp["neurons"]
+    tally = [f"brain: {nb} neuron{'s' if nb != 1 else ''}" if nb else "no brain: reflexes only",
+             f"{sp['conns']} nerves · {sp['direct']} eye-to-fin"]
+    if sp["eta"] is not None:
+        tally.append("rewires itself as it lives" if sp["eta"] > 0.005 else
+                     "unlearns what fires together" if sp["eta"] < -0.005 else "scarcely learns in its life")
+    for k, ln in enumerate(tally):
+        s.append(text(lx + 10, NOTE_TOP + k * 17, ln, 14.5 if k == 0 else 12.5, INK if k == 0 else FADED,
+                      "start", HAND, "italic"))
+    tally_box = (lx + 6, NOTE_TOP - 14, lx + 10 + max(len(t) for t in tally) * 7, NOTE_TOP + 17 * len(tally))
 
-        # notes on the body
-        nb = sp["neurons"]
-        brain_note = (["brain: 1 neuron"] if nb == 1 else [f"brain: {nb} neurons"] if nb
-                      else ["no brain;", "reflexes only"])
-        top_sense = max((k for k in sp["attention"] if k != "body"), key=lambda k: sp["attention"][k])
-        lx, rx_ = a["left"] - 14, a["right"] + 14
-        notes += [[*a["brain"], lx, a["top"] - 4, brain_note, "left", i],
-                  [*a["flank"], lx, a["flank"][1] + 30, [f"mass {sp['mass']:.2f}", "of the common form"], "left", i],
-                  [*a["eye"], rx_, a["top"] - 14,
-                   [f"eye chiefly for {top_sense}", f"{sp['attention'][top_sense]:.0%} of its attention"], "right", i],
-                  [*a["belly"], rx_, a["belly"][1] + 26, [f"fat store {sp['cap']:,.0f}"], "right", i]]
+    # notes on the body
+    top_sense = max((k for k in sp["attention"] if k != "body"), key=lambda k: sp["attention"][k])
+    left, right = a["left"] - 14, a["right"] + 14
+    notes = unclash([
+        [*a["eye"], right, a["top"] + 4,
+         [f"eye chiefly for {top_sense}", f"{sp['attention'][top_sense]:.0%} of its attention"], "right"],
+        [*a["belly"], right, a["belly"][1] + 26, [f"fat store {sp['cap']:,.0f}"], "right"],
+        [*a["flank"], left, a["flank"][1] + 30, [f"mass {sp['mass']:.2f}", "× a newcomer's"], "left"],
+    ], fixed=[tally_box])
+    for nt in notes:
+        s.append(note(*nt))
 
-        # label under the baseline
-        s.append(text(cx, base + 30, f"No. {ROMAN[i]}", 15, FADED, "middle", SERIF))
-        s.append(text(cx, base + 62, sp["name"], 23 if len(sp["name"]) < 24 else 19, INK, "middle", SCRIPT))
-        s.append(text(cx, base + 88, f"{sp['count']} of {sp['pop']} living · generation ~{sp['gen']}",
-                      13, FADED, "middle", SERIF, "italic"))
-        s.append(text(cx, base + 106, f"{sp['habitat']} · {sp['run']}", 11.5, FADED, "middle", SERIF, "italic"))
-
-        # the dissection
-        s.append(text(cx, brain_top - 34, "brain, laid open", 15, FADED, "middle", HAND, "italic"))
-        g, bottom = brain(sp, x0 + 12, brain_top, COL - 24)
-        s.append(g)
-        lines = [f"{sp['conns']} nerves, {sp['direct']} straight from eye to fin"]
-        if sp["eta"] is not None:
-            lines.append("rewires itself as it lives" if sp["eta"] > 0.005 else
-                         "unlearns what fires together" if sp["eta"] < -0.005 else
-                         "scarcely learns in its lifetime")
-        for k, ln in enumerate(lines):
-            s.append(text(cx, bottom + 26 + k * 19, ln, 13.5, INK, "middle", HAND, "italic"))
-        if i:
-            s.append(f'<line x1="{x0}" y1="{brain_top - 30}" x2="{x0}" y2="{Hd - 40}" stroke="{RULE}" '
-                     f'stroke-width="0.6" stroke-dasharray="2 4"/>')
-
-    for nt in unclash(notes):
-        s.append(note(*nt[:6]))
-    s.append(text(Wd - margin, Hd - 24, "sepia excites · indigo inhibits · the darker a sensor, the more the brain "
-                                        "listens to it", 13, FADED, "end", SERIF, "italic"))
+    s.append(text(cx, H - 22, "sepia excites · indigo inhibits · darker sensors matter more", 11.5, FADED,
+                  "middle", SERIF, "italic"))
     s.append("</svg>")
     return "\n".join(s)
 
@@ -412,29 +392,31 @@ def journal(specs, title):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("runs", nargs="+", help="saved runs (.npz)")
-    p.add_argument("--out", default="docs/specimens/journal.svg")
-    p.add_argument("--per-run", type=int, default=1, help="species per run (most numerous first)")
-    p.add_argument("--max", type=int, default=6, help="most specimens on the page")
-    p.add_argument("--title", default="Specimens of the Swimulation")
+    p.add_argument("--out-dir", default="docs/specimens")
+    p.add_argument("--per-run", type=int, default=1, help="species per run, most numerous first")
+    p.add_argument("--unit", type=float, default=38.0,
+                   help="drawing scale: body radius in px of a mass-1 swimmer. Keep it the same across "
+                        "batches and every card is comparable")
     a = p.parse_args()
     specs = []
     for path in a.runs:
         eco = Ecosystem.load(path)
         eco._update_mass()
         if not eco.world.alive.any():
+            print(f"{path}: nobody alive, skipped")
             continue
         found, pop = species(eco)
-        for slot, members in found[:a.per_run]:
-            specs.append(describe(eco, slot, members, pop, Path(path).stem))
-    specs = specs[:a.max]
+        for k, (slot, members) in enumerate(found[:a.per_run]):
+            specs.append(describe(eco, slot, members, pop, Path(path).stem, k + 1))
     if not specs:
         raise SystemExit("no living swimmers in those runs")
-    out = Path(a.out)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(journal(specs, a.title))
-    for i, sp in enumerate(specs):
-        print(f"No. {ROMAN[i]:<4} {sp['name']:<32} {sp['count']}/{sp['pop']}  mass {sp['mass']:.2f}  ({sp['run']})")
-    print(out)
+    out = Path(a.out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    W, H = card_size(specs, a.unit)
+    for sp in specs:
+        f = out / f"{sp['run']}-{sp['rank']}.svg"
+        f.write_text(card(sp, a.unit, W, H))
+        print(f"{f}  {sp['count']}/{sp['pop']} living  mass {sp['mass']:.2f}  {sp['neurons']} neurons")
 
 
 if __name__ == "__main__":

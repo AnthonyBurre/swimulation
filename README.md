@@ -16,22 +16,29 @@ Only dependency: numpy.
 
 ## Specimens
 
-From a naturalist's notebook: the commonest species in four 150,000-tick runs,
-standing to one scale with their brains laid open beneath. Every run began
-with random 20-neuron brains; with brains costly and food limited, each
-population settled on its own much smaller design, down to pure reflexes with
-no hidden neurons at all. The two on the right come from seas with carnivory
-on: there, being 1.3× heavier than a neighbour means you can eat it, and
-body size more than doubled in an arms race, while the plankton-eaters of
-peaceful seas grew smaller than they started.
+The commonest species from four 150,000-tick runs, drawn to one scale. Each
+run began with random 20-neuron brains. Brains cost energy, so every
+population evolved a much smaller one, some down to no hidden neurons at all.
+The bottom two come from runs with carnivory on, where outweighing a neighbour
+1.3 to 1 means you can eat it: body size roughly doubled, while without
+predators it shrank.
 
-![Specimens of the Swimulation](docs/specimens/journal.svg)
+<p>
+<img src="docs/specimens/off-seed0-1.svg" width="49%" alt="Specimen card: off-seed0, species 1">
+<img src="docs/specimens/off-seed1-1.svg" width="49%" alt="Specimen card: off-seed1, species 1">
+<img src="docs/specimens/ratio1.3-seed0-1.svg" width="49%" alt="Specimen card: ratio1.3-seed0, species 1">
+<img src="docs/specimens/ratio1.3-seed1-1.svg" width="49%" alt="Specimen card: ratio1.3-seed1, species 1">
+</p>
 
-Draw a page from your own saved runs (most numerous species first):
+Each card is one species: its brain on top (sensor grids, hidden neurons,
+motors; sepia connections excite, indigo inhibit) and its body below. Make
+cards from your own saved runs, one SVG per species:
 
 ```bash
-uv run python -m sim.specimens runs/*.npz --per-run 2 --out docs/specimens/journal.svg
+uv run python -m sim.specimens runs/*.npz --per-run 2 --out-dir docs/specimens
 ```
+
+Cards share a scale, so any of them can be set side by side to compare sizes.
 
 ## Run it
 
@@ -41,6 +48,9 @@ uv run python -m sim.server            # open http://localhost:8765
 ```
 
 **Viewer**
+
+![The viewer: a population from a carnivory run, with one swimmer's live brain open](docs/viewer.jpg)
+
 - Swimmers are drawn at their true size; brighter means more stored energy.
 - Drag to orbit and scroll to zoom. Click a swimmer to see its 21 sensor
   directions (green = food, orange = swimmer, red = obstacle: rock, wall, floor or
@@ -103,7 +113,7 @@ sim/brain.py     phenotypes: running networks, activations, plasticity, inspecti
 sim/ecology.py   open-ended life cycle tying it together; stats; save/load
 sim/server.py    stdlib HTTP + Server-Sent Events; sim runs in its own thread
 sim/run.py       headless CLI
-sim/specimens.py specimen journal page (SVG) of the most common species in saved runs
+sim/specimens.py specimen cards (one SVG per species) from saved runs
 web/app.js       3D scene, stream, picking          web/panel.js      run controls, stats, chart
 web/layout.js    open/close/dock the panels
 web/inspector.js brain visualisation                web/settings.js   schema-driven settings form
@@ -125,4 +135,4 @@ automatically. Mark it `live=True` only if the code reads it every tick.
 - **Directions to try:** sexual reproduction (crossover between masked genomes),
   seasonal or migrating blooms, a "smell" gradient channel, curiosity-style
   intrinsic signals for plasticity, tracking species over time (the specimen
-  journal already groups swimmers by genome distance).
+  cards already group swimmers by genome distance).
