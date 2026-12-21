@@ -30,8 +30,14 @@ predators it shrank.
 <img src="docs/specimens/ratio1.3-seed1-1.svg" width="49%" alt="Specimen card: ratio1.3-seed1, species 1">
 </p>
 
-Each card is one species: its brain on top (sensor grids, hidden neurons,
-motors; sepia connections excite, indigo inhibit) and its body below. Make
+Each card is one species. A typed label in the top-left corner describes the
+habitat and run: how long it ran, the water, the plankton, carnivory, what
+brains cost, and every setting that differs from the default, written the way
+`sim.run --set` takes it. Opposite it is the species: its rank in the run, its
+share of the population and its median generation. Below that are its nervous
+system (retina grids and named body senses along the top, hidden neurons,
+motors; sepia connections excite, indigo inhibit) with a key straight
+underneath, and then its body, with notes on its eye, fat store and mass. Make
 cards from your own saved runs, one SVG per species:
 
 ```bash

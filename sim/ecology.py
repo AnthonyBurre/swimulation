@@ -187,7 +187,7 @@ class Ecosystem:
     # ---------------------------------------------------------------- persistence
     def save(self, path):
         al = np.flatnonzero(self.world.alive)
-        np.savez_compressed(path, config=json.dumps(to_dict(self.cfg)),
+        np.savez_compressed(path, config=json.dumps(to_dict(self.cfg)), tick=self.world.tick,
                             generation=self.generation[al], **self.genomes.export(al))
 
     @classmethod
@@ -204,9 +204,11 @@ class Ecosystem:
         eco.__init__(cfg)
         n = min(len(d["neuron"]), eco.world.N)
         idx = np.arange(n)
-        eco.genomes.load(idx, {k: d[k][:n] for k in d.files if k not in ("config", "generation")},
+        eco.genomes.load(idx, {k: d[k][:n] for k in d.files if k not in ("config", "generation", "tick")},
                          cfg.world.max_energy)
         eco.world.spawn(idx)
         eco._register(idx)
         eco.generation[idx] = d["generation"][:n]
+        if "tick" in d.files:           # older saves didn't record how long they had run
+            eco.world.tick = int(d["tick"])
         return eco
