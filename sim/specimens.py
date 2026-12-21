@@ -111,8 +111,11 @@ def habitat(saved, tick, run):
         ("length", f"{tick:,} ticks" if tick else "not recorded"),
         ("world", f"{w.size:g} × {w.size:g} × {w.depth:g} deep, {w.n_obstacles} rocks"
          + star("world.size", "world.depth", "world.n_obstacles", "world.floor_amp", "world.current")),
-        ("food", f"{w.n_food} plankton, {w.food_energy:g} energy each"
-         + star("world.n_food", "world.food_", "world.patch")),
+        ("population", f"{e.min_population}–{e.capacity}, newcomers below {e.min_population}"
+         + star("ecology.capacity", "ecology.min_population")),
+        ("food", f"{w.n_food} plankton, {w.food_energy:g} energy each" + star("world.n_food", "world.food_energy")),
+        ("regrowth", f"{w.food_regrow:.1%}/tick, {w.food_patches} blooms"
+         + star("world.food_regrow", "world.food_patches", "world.patch")),
         ("predation", (f"on, at {pr.size_ratio:g}× prey mass" if pr.enabled else "off") + star("predation.")),
         ("brain cost", f"{e.neuron_cost:g}/neuron/tick" + star("ecology.neuron_cost", "ecology.connection_cost")),
         ("learning", ("Oja, in lifetime" if b.plasticity != "none" else "none")
@@ -462,7 +465,7 @@ def border(W, H, inset=19, r=12, gap=5.5):
 # ---------------------------------------------------------------- the card
 PAD = 18
 MARGIN = 26                     # room around the card's content for the border
-PANEL_W, PANEL_H = 286, 229     # the typed habitat label, top left
+PANEL_W, PANEL_H = 286, 259     # the typed habitat label, top left
 CHANGED_LINES = 3               # lines kept for the list of changed settings
 LH = 15                         # typed line height
 
@@ -507,7 +510,7 @@ def habitat_panel(sp, x, y):
          text(x + 32, y + 22, "HABITAT & RUN", 12, INK, "start", TYPE, extra='letter-spacing="2" font-weight="bold"'),
          f'<line x1="{x + 10}" y1="{y + 31}" x2="{x + w - 10}" y2="{y + 31}" stroke="{INK}" stroke-width="0.6" '
          f'stroke-dasharray="3 1.5"/>']
-    vx, vchars = x + 84, int((w - 84 - 10) / (10.5 * 0.6))
+    vx, vchars = x + 90, int((w - 90 - 8) / (10.5 * 0.6))
     rows = list(sp["rows"])
     lines = wrap_list(sp["changed"], vchars, CHANGED_LINES) or ["none, all defaults"]
     rows.append(("changed", lines[0]))

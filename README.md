@@ -31,8 +31,9 @@ predators it shrank.
 </p>
 
 Each card is one species. A typed label in the top-left corner describes the
-run: its name, its seeds, how long it ran, the world, the food, predation, what
-brains cost, learning, and every setting that differs from the default,
+run: its name, its seeds, how long it ran, the world, the population limits,
+the food and how fast it regrows, predation, what brains cost, learning, and
+every setting that differs from the default,
 written the way `sim.run --set` takes it. Opposite it is the species: its share
 of the population, its rank and its median generation. Below that are its nervous
 system (retina grids and named body senses along the top, hidden neurons,
