@@ -37,8 +37,13 @@ brains cost, and every setting that differs from the default, written the way
 share of the population and its median generation. Below that are its nervous
 system (retina grids and named body senses along the top, hidden neurons,
 motors; sepia connections excite, indigo inhibit) with a key straight
-underneath, and then its body, with notes on its eye, fat store and mass. Make
-cards from your own saved runs, one SVG per species:
+underneath, and then its body, with notes on its eye, fat store and mass.
+
+Runs also keep a birth log (every swimmer's parent and birth tick), so each run
+gets a family tree page, `<run>-tree.svg`, to lead its species cards: everyone
+alive at the end traced back to the random newcomers the run started with,
+coloured by species to match the cards. Runs saved before the birth log existed
+get cards but no tree. Make cards from your own saved runs, one SVG per species:
 
 ```bash
 uv run python -m sim.specimens runs/*.npz --per-run 2 --out-dir docs/specimens
@@ -124,7 +129,8 @@ sim/brain.py     phenotypes: running networks, activations, plasticity, inspecti
 sim/ecology.py   open-ended life cycle tying it together; stats; save/load
 sim/server.py    stdlib HTTP + Server-Sent Events; sim runs in its own thread
 sim/run.py       headless CLI
-sim/specimens.py specimen cards (one SVG per species) from saved runs
+sim/phylogeny.py family trees from a run's birth log
+sim/specimens.py specimen cards (one SVG per species) and a family-tree page per run, from saved runs
 web/app.js       3D scene, stream, picking          web/panel.js      run controls, stats, chart
 web/layout.js    open/close/dock the panels
 web/inspector.js brain visualisation                web/settings.js   schema-driven settings form
@@ -148,5 +154,5 @@ automatically. Mark it `live=True` only if the code reads it every tick.
   much farther a narrow eye sees.
 - **Directions to try:** sexual reproduction (crossover between masked genomes),
   seasonal or migrating blooms, a "smell" gradient channel, curiosity-style
-  intrinsic signals for plasticity, tracking species over time (the specimen
-  cards already group swimmers by genome distance).
+  intrinsic signals for plasticity, species over time (the birth log already
+  records every lineage; the family tree only draws the survivors' ancestry).

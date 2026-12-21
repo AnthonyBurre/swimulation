@@ -21,6 +21,8 @@ import json
 
 import numpy as np
 
+LINEAGE = ("uid", "parent", "tick", "neurons", "cap", "eye")   # one record per individual ever born
+
 from .brain import Brains
 from .config import SimConfig, from_dict, to_dict
 from .genome import GenomeBank
@@ -28,6 +30,7 @@ from .senses import Senses, eye_limits
 from .world import MOTORS, World
 
 SAMPLE_EVERY = 50
+EXTRA = ("config", "generation", "tick", "uid", "next_uid", "lineage")   # saved arrays that aren't genome
 
 
 class Ecosystem:
@@ -47,6 +50,7 @@ class Ecosystem:
         self.n_neurons = np.zeros(N, np.int64)
         self.n_conns = np.zeros(N, np.int64)
         self.next_uid = 0
+        self._lineage = []                           # chunks of birth records, see LINEAGE
         self.births = self.starved = self.died_old = self.newcomers = self.eaten = 0
         self.history = {k: [] for k in ("population", "mean generation", "food/agent/1k",
                                         "mean neurons", "mean connections", "mean mass", "mean eye")}
@@ -54,7 +58,7 @@ class Ecosystem:
         self._spawn_newcomers(min(cfg.ecology.initial, N))
 
     # ---------------------------------------------------------------- life cycle
-    def _register(self, idx, parents=None):
+    def _register(self, idx, parents=None, record=True):
         """Bookkeeping for new individuals, then build their brains."""
         n = idx.size
         self.uid[idx] = np.arange(self.next_uid, self.next_uid + n)
@@ -63,6 +67,12 @@ class Ecosystem:
         self.generation[idx] = 0 if parents is None else self.generation[parents] + 1
         self.offspring[idx] = 0
         self.n_neurons[idx], self.n_conns[idx] = self.genomes.counts(idx)
+        if record:
+            self._lineage.append(np.stack([self.uid[idx], self.parent_uid[idx], np.full(n, self.world.tick),
+                                           self.n_neurons[idx], np.round(self.genomes.cap[idx]),
+                                           np.round(self.genomes.eye[idx] * 1000)]).T.astype(np.int64))
+            if len(self._lineage) >= 1000:
+                self.lineage()                       # fold the small chunks into one
         self.world.cap[idx] = self.genomes.cap[idx]
         self.senses.eye[idx] = self.genomes.eye[idx]
         self.brains.install(idx)
@@ -184,11 +194,21 @@ class Ecosystem:
     def inspect(self, i, weights=True):
         return self.brains.inspect(i, weights)
 
+    def lineage(self):
+        """Every individual born so far (newcomers too, parent -1), one row each, in uid order.
+        Columns as LINEAGE; eye is the eye gene × 1000."""
+        if not self._lineage:
+            return np.zeros((0, len(LINEAGE)), np.int64)
+        if len(self._lineage) > 1:
+            self._lineage = [np.concatenate(self._lineage)]
+        return self._lineage[0]
+
     # ---------------------------------------------------------------- persistence
     def save(self, path):
         al = np.flatnonzero(self.world.alive)
         np.savez_compressed(path, config=json.dumps(to_dict(self.cfg)), tick=self.world.tick,
-                            generation=self.generation[al], **self.genomes.export(al))
+                            generation=self.generation[al], uid=self.uid[al], next_uid=self.next_uid,
+                            lineage=self.lineage(), **self.genomes.export(al))
 
     @classmethod
     def load(cls, path):
@@ -204,11 +224,18 @@ class Ecosystem:
         eco.__init__(cfg)
         n = min(len(d["neuron"]), eco.world.N)
         idx = np.arange(n)
-        eco.genomes.load(idx, {k: d[k][:n] for k in d.files if k not in ("config", "generation", "tick")},
-                         cfg.world.max_energy)
+        eco.genomes.load(idx, {k: d[k][:n] for k in d.files if k not in EXTRA}, cfg.world.max_energy)
         eco.world.spawn(idx)
-        eco._register(idx)
-        eco.generation[idx] = d["generation"][:n]
         if "tick" in d.files:           # older saves didn't record how long they had run
             eco.world.tick = int(d["tick"])
+        if "lineage" in d.files:        # carry on the family history where it left off
+            eco._register(idx, record=False)
+            eco.uid[idx] = d["uid"][:n]
+            lin = d["lineage"]
+            eco.parent_uid[idx] = lin[eco.uid[idx], 1]
+            eco.next_uid = int(d["next_uid"])
+            eco._lineage = [lin]
+        else:                           # older saves: the loaded swimmers become the founders
+            eco._register(idx)
+        eco.generation[idx] = d["generation"][:n]
         return eco
