@@ -7,8 +7,9 @@ tick.
 
 Population: everyone alive at each tick, sorted into bands. A band is a line and all its
 relatives that died out along the way: each surviving species (the ancestors only it descends
-from, and their other offspring), the common stock shared by several species, each of the
-largest lines that died out, and every other lost line together. The bands stack to the whole
+from, and their other offspring), the common stock shared by several species, and each of the
+largest lines that died out. Every other dead swimmer belongs with the living line it branched
+off; what is left are newcomers whose whole line died out, drawn together as one band. The bands stack to the whole
 population, so a line that once dominated and was overtaken shows as a band that swells and
 then thins to nothing.
 """
@@ -36,7 +37,8 @@ def family_tree(lineage, alive_uids, now, species_of=None, max_dead=8, samples=2
         bands   the population view, or None if deaths weren't recorded: dict(ticks, rows) where
                 rows is a list of dict(kind, species, counts, ...) in stacking order; kind is
                 "stock", "species", "extinct" (with y0, y1, peak, peak_tick, and anchor: the tree node
-                whose branch it split from, None for a founder's line) or "lost" (with lines)
+                whose branch it split from, None for a newcomer's line) or "lost": newcomers whose
+                whole line died out (lines = how many)
     """
     lin = np.asarray(lineage)
     parent, tick = lin[:, PARENT], lin[:, TICK]
@@ -184,7 +186,9 @@ def population(lin, on, alive, key, nodes, now, max_dead, samples):
         rows.append(row)
     lost = np.flatnonzero(band == LOST)
     if lost.size:
-        rows.append(dict(kind="lost", species=None, counts=counts(lost), lines=int(top.sum()) - len(cand)))
+        # newcomers whose whole line died out, less those big enough to be drawn on their own
+        rows.append(dict(kind="lost", species=None, counts=counts(lost),
+                         lines=int((top & (parent < 0)).sum() - (parent[cand] < 0).sum())))
 
     # stacking order: common stock, the species by number, others, then what died out, oldest first
     def place(r):

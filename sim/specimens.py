@@ -849,7 +849,7 @@ def tree_page(t, info, L):
                 i = extinct.index(r)
                 fill, stroke, lab = EXTINCT[i % len(EXTINCT)], FADED, None
             else:
-                fill, stroke, lab = LOST, FADED, f"{r['lines']:,} small lines, died out"
+                fill, stroke, lab = LOST, FADED, f"{r['lines']:,} newcomer lines that died out"
             if lab:
                 legend.append((fill, lab))
             left_, right_ = base, base + c

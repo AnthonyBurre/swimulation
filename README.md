@@ -46,8 +46,8 @@ ancestry of everyone alive at the end, traced back to the random newcomers the
 run started with and coloured by species to match the cards. On the right, the
 whole population at each tick, stacked by line: each species with the relatives
 that died out along the way, the stock they share, the largest lines that died
-out (lettered, and marked on the tree where they split off), and every smaller
-lost line together. Runs saved before the birth log existed get cards but no
+out (lettered, and marked on the tree where they split off), and the
+newcomers whose whole line died out. Runs saved before the birth log existed get cards but no
 lineages page; runs saved before deaths were logged get the ancestry only.
 The page carries a short glossary: newcomer, founder, line, species, common
 stock, extinct line.
