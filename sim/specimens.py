@@ -658,7 +658,8 @@ def tree_page(t, info, L):
 
     # the run in numbers, opposite the label
     bx, y = PAD + PANEL_W + 18, PAD + 4
-    roots, nodes, dead = t["roots"], t["nodes"], t["dead"]
+    roots, nodes, dead, rest = t["roots"], t["nodes"], t["dead"], t["rest"]
+    shapes = dead + ([rest] if rest else [])
     rows = [("founders", f"{t['founders']:,}, {len(roots)} with heirs"),
             ("births", f"{t['births']:,}"),
             ("alive at end", f"{t['n_leaves']:,}")]
@@ -666,14 +667,14 @@ def tree_page(t, info, L):
         rows.append(("common ancestor", f"tick {t['mrca'][0]:,}"))
     if dead and dead[0]["peak"]:
         big = max(dead, key=lambda d: d["peak"])
-        rows.append(("largest extinct", f"peak {big['peak']} alive"))
+        rows.append(("largest extinct", f"{big['peak']} alive at its peak"))
     s += [text(bx, y + 30, "Family tree", 30, INK, "start", SERIF, "italic"), facts(rows, bx, y + 64)]
 
     s.append(heading(L["sec1"], "LINEAGE", W))
     top, bottom = L["sec1"] + 44, H - 150
     left, right = PAD + 62, W - PAD - 10
     now = max(info["now"], 1)
-    first = min([nodes[r]["y"] for r in roots] + [d["y0"] for d in dead])
+    first = min([nodes[r]["y"] for r in roots] + [d["y0"] for d in shapes])
     step = nice_step(now - first)
     t0 = np.floor(first / step) * step           # from the first founder drawn
     ty = lambda tick: top + (bottom - top) * (tick - t0) / max(now - t0, 1)
@@ -696,29 +697,37 @@ def tree_page(t, info, L):
     s.append(f'<text transform="translate({PAD + 6},{(top + bottom) / 2:.1f}) rotate(-90)" font-family="{SERIF}" '
              f'font-size="11" font-style="italic" fill="{FADED}" text-anchor="middle">tick</text>')
 
-    # lines that died out: a faint stroke from where they left a living line to their last death
-    s.append(f'<g fill="none" stroke="{FADED}" stroke-linecap="round">')
-    for d in dead:
-        x, w = tx(d["x"]), 0.5 + 0.6 * np.log10(d["births"])
-        start = f"M{tx(d['from_x']):.1f},{ty(d['y0']):.1f} H{x:.1f}" if d["from_x"] is not None \
-            else f"M{x:.1f},{ty(d['y0']):.1f}"
-        s.append(f'<path d="{start} V{ty(d["y1"]):.1f}" stroke-width="{w:.2f}" stroke-opacity="0.6" '
-                 f'stroke-dasharray="3 2"/>')
-        s.append(f'<path d="M{x - 3:.1f},{ty(d["y1"]):.1f} h6" stroke-width="0.9" stroke-opacity="0.8"/>')
-    s.append("</g>")
-    if dead and dead[0]["peak"]:
+    # lines that died out: shaded, as wide at each tick as their number alive (one slot a swimmer),
+    # joined by a dashed stroke to the living line they split from
+    slot = (right - left) / n
+    for d in shapes:
+        x, fill_op = tx(d["x"]), 0.16 if d.get("rest") else 0.3
+        if d.get("from_x") is not None:
+            s.append(f'<path d="M{tx(d["from_x"]):.1f},{ty(d["y0"]):.1f} H{x:.1f}" fill="none" stroke="{FADED}" '
+                     f'stroke-width="0.7" stroke-opacity="0.7" stroke-dasharray="2 2"/>')
+        if d["profile"] is None:                 # deaths not recorded: only its span is known
+            s.append(f'<path d="M{x:.1f},{ty(d["y0"]):.1f} V{ty(d["y1"]):.1f}" stroke="{FADED}" '
+                     f'stroke-width="1" stroke-dasharray="3 2" fill="none"/>')
+            continue
+        pts = [(ty(tk), a * slot / 2) for tk, a in d["profile"]]
+        outline = ([f"{x - hw:.1f},{yy:.1f}" for yy, hw in pts] + [f"{x + hw:.1f},{yy:.1f}" for yy, hw in pts[::-1]])
+        s.append(f'<polygon points="{" ".join(outline)}" fill="{FADED}" fill-opacity="{fill_op}" stroke="{FADED}" '
+                 f'stroke-width="0.6" stroke-opacity="0.7" stroke-linejoin="round"/>')
+    if dead and dead[0]["peak"]:                 # the biggest, labelled over its top
         big = max(dead, key=lambda d: d["peak"])
-        bx_ = tx(big["x"])
-        by_ = ty(big["y0"]) + 0.25 * (ty(big["y1"]) - ty(big["y0"]))
-        side = "right" if bx_ < cx else "left"
-        s.append(note(bx_, by_, bx_ + (40 if side == "right" else -40), by_ - 14,
-                      [f"peaked at {big['peak']} alive", f"gone by tick {big['y1']:,}"], side, size=13))
+        bx_, by_ = tx(big["x"]), ty(big["y0"])
+        s.append(text(bx_, by_ - 20, f"peak {big['peak']} alive", 12, INK, "middle", HAND, "italic", halo=True))
+        s.append(text(bx_, by_ - 7, f"gone by {big['y1']:,}", 10.5, FADED, "middle", HAND, "italic", halo=True))
+    if rest and rest["peak"]:
+        rx, ry = tx(rest["x"]), ty(rest["y0"])
+        s.append(text(rx, ry - 6, f"{rest['lines']:,} smaller lines, died out", 11, FADED, "middle", SERIF,
+                      "italic", halo=True))
 
     # branches: from each branch point down to its children, an elbow per child
     s.append('<g fill="none" stroke-linecap="round" filter="url(#ink)">')
     for i, nd in sorted(nodes.items(), key=lambda kv: kv[1]["leaves"]):
         p = nd["parent"]
-        if p is None or "dead" in nd:
+        if p is None:
             continue
         pn = nodes[p]
         col = colour.get(nd["species"], INK) if nd["species"] is not None else INK
@@ -743,15 +752,12 @@ def tree_page(t, info, L):
         m = next(u for u, nd in nodes.items() if u >= 0 and nd["y"] == mt and nd["leaves"] == t["n_leaves"])
         mx, my = tx(nodes[m]["x"]), ty(mt)
         s.append(f'<circle cx="{mx:.1f}" cy="{my:.1f}" r="3" fill="{INK}"/>')
-        side = "right" if mx < cx else "left"
-        lx = mx + 70 if side == "right" else mx - 70
-        s.append(note(mx + (4 if side == "right" else -4), my, lx, my - 40,
-                      ["last common ancestor", f"of all the living, tick {mt:,}"], side))
+        s.append(note(mx - 4, my, mx - 30, my - 26, ["common ancestor"], "left", size=13))
 
     # the living along the bottom, marked by species
     ly = bottom + 6
     for i, nd in nodes.items():
-        if i < 0 and "dead" not in nd:
+        if i < 0:
             col = colour.get(nd["species"], FADED)
             s.append(f'<line x1="{tx(nd["x"]):.1f}" y1="{ly:.1f}" x2="{tx(nd["x"]):.1f}" y2="{ly + 8:.1f}" '
                      f'stroke="{col}" stroke-width="{max(0.6, min(2.5, 0.8 * (right - left) / n)):.2f}"/>')
@@ -760,7 +766,7 @@ def tree_page(t, info, L):
     # which colour is which species, and how to read the lines
     counts = {}
     for i, nd in nodes.items():
-        if i < 0 and "dead" not in nd:
+        if i < 0:
             counts[nd["species"]] = counts.get(nd["species"], 0) + 1
     items = [(colour[k], f"species {k}: {counts.get(k, 0)}") for k in sorted(colour)]
     if counts.get(0):
@@ -777,8 +783,8 @@ def tree_page(t, info, L):
              f'stroke="{RULE}" stroke-width="0.9"/>')
     s.append(f'<rect x="{cx - 18:.1f}" y="{ky - 6:.1f}" width="36" height="12" fill="{PAPER}"/>')
     s.append(text(cx, ky + 3.5, "KEY", 9.5, FADED, "middle", SERIF, extra='letter-spacing="2.5"'))
-    s.append(text(cx, ky + 20, "a fork is a parent with more than one living line below it · dashed lines "
-                  "died out (the largest only)", 11, FADED, "middle", SERIF, "italic"))
+    s.append(text(cx, ky + 20, "fork: a parent with several living lines below · shaded: lines that died "
+                  "out, as wide as their number alive", 10.5, FADED, "middle", SERIF, "italic"))
     s.append("</g></svg>")
     return "\n".join(s)
 
