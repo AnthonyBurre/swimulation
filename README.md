@@ -16,18 +16,36 @@ Only dependency: numpy.
 
 ## Specimens
 
-The most common species from four 150,000-tick runs, drawn to one scale. Each
-run began with random 20-neuron brains. Brains cost energy, so every
-population evolved a much smaller one, some down to no hidden neurons at all.
-The bottom two come from runs with carnivory on, where outweighing a neighbour
-1.3 to 1 means you can eat it: body size roughly doubled, while without
-predators it shrank.
+Four 150,000-tick runs: carnivory off and on, each with seeds 0 and 1. Every run
+began with random newcomers carrying 20-neuron brains and body mass 1. Brains
+cost energy, and almost every swimmer alive at the end has lost all of its hidden
+neurons. Body size went opposite ways. Without predators the swimmers shrank to
+a mass of about 0.75. With carnivory on, outweighing a neighbour 1.3 to 1 means
+you can eat it, and they grew to about 1.7. Carnivory also sped evolution up
+with seed 0: about 50,000 swimmers were eaten, and turnover reached 545
+generations, against 151 with carnivory off.
+
+In every run, one newcomer is the ancestor of everyone alive at the end. With the
+same seed it is the same newcomer whether carnivory is on or off: tick 6,053
+for seed 0 and tick 15,955 for seed 1. The two runs match tick for tick until
+predation first comes into play. Both lineages pages below are for seed 0, carnivory
+off on the left and on on the right; the seed-1 pages are
+[off](docs/specimens/off-seed1-lineages.svg) and
+[on](docs/specimens/carnivory-seed1-lineages.svg).
+
+<p>
+<img src="docs/specimens/off-seed0-lineages.svg" width="49%" alt="Lineages page: off-seed0">
+<img src="docs/specimens/carnivory-seed0-lineages.svg" width="49%" alt="Lineages page: carnivory-seed0">
+</p>
+
+The most common species of each run, all drawn to one scale. Carnivory is off in the
+top row and on in the bottom row.
 
 <p>
 <img src="docs/specimens/off-seed0-1.svg" width="49%" alt="Specimen card: off-seed0, species 1">
 <img src="docs/specimens/off-seed1-1.svg" width="49%" alt="Specimen card: off-seed1, species 1">
-<img src="docs/specimens/ratio1.3-seed0-1.svg" width="49%" alt="Specimen card: ratio1.3-seed0, species 1">
-<img src="docs/specimens/ratio1.3-seed1-1.svg" width="49%" alt="Specimen card: ratio1.3-seed1, species 1">
+<img src="docs/specimens/carnivory-seed0-1.svg" width="49%" alt="Specimen card: carnivory-seed0, species 1">
+<img src="docs/specimens/carnivory-seed1-1.svg" width="49%" alt="Specimen card: carnivory-seed1, species 1">
 </p>
 
 Each card is one species. A typed label in the top-left corner describes the

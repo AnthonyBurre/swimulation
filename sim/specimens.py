@@ -793,9 +793,15 @@ def tree_page(t, info, L):
         r0 = min(roots, key=lambda r: (nodes[r]["x"], nodes[r]["y"]))
         fx, fy = tx(nodes[r0]["x"]), ty(nodes[r0]["y"])
         lines = ["founder" if len(roots) == 1 else f"{len(roots)} founders"]
-        side = "right" if fx < (lx0 + lx1) / 2 else "left"
-        s.append(note(fx + (4 if side == "right" else -4), fy, fx + (56 if side == "right" else -56), fy + 22,
-                      lines, side))
+        if t["mrca"]:                         # the common-ancestor note takes the left: keep clear of it
+            right = fx + 40 + 7.5 * len(lines[0]) < lx1
+            ny = fy - 10 if right else min(fy - 10, ty(t["mrca"][0]) - 46)    # above that note, not on it
+            s.append(note(fx + (4 if right else -4), fy, fx + (40 if right else -40), ny, lines,
+                          "right" if right else "left"))
+        else:
+            side = "right" if fx < (lx0 + lx1) / 2 else "left"
+            s.append(note(fx + (4 if side == "right" else -4), fy, fx + (56 if side == "right" else -56),
+                          fy + 22, lines, side))
     if t["mrca"]:
         mt = t["mrca"][0]
         m = next(u for u, nd in nodes.items() if u >= 0 and nd["y"] == mt and nd["leaves"] == t["n_leaves"])
