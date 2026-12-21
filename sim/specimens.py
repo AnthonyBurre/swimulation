@@ -27,7 +27,7 @@ a card, wider, under the same habitat label, with two views on one time axis
 (sim/phylogeny.py): the ancestry of everyone alive at the end, coloured by species with the
 same ink as the cards, and the whole population at each tick stacked by line, including the
 lines that died out. If deaths were recorded, the largest line that died out also gets
-<run>-fossil.svg: a card for one of its members at its peak, body only, since the birth log
+<run>-fossil.svg: a card for one of its members at its peak: its body and neurons, but no connections, since the birth log
 keeps bodies (hidden-neuron count, fat store, eye) but not wiring.
 
 Every card is drawn at the same scale (--unit), and cards made together share
@@ -737,7 +737,11 @@ def describe_fossil(eco, row, letter, like):
     standard = b.lean_mass + b.fat_mass * cfg.world.max_energy + b.neuron_mass * cfg.brain.init_hidden
     mass = max((b.lean_mass + b.fat_mass * cap + b.neuron_mass * neurons) / standard, 1e-3)
     h, v, _, sight = eco.senses.optics(np.array([eye]))
-    sp = {k: like[k] for k in ("run", "rows", "changed", "agent_radius", "rv", "rh", "chans", "proprio")}
+    sp = {k: like[k] for k in ("run", "rows", "changed", "agent_radius", "rv", "rh", "chans", "proprio", "K")}
+    sp.update(M={k: np.zeros_like(v) for k, v in like["M"].items()},     # neurons known, wiring not
+              W={k: np.zeros_like(v) for k, v in like["W"].items()},
+              out_w=np.zeros_like(like["out_w"]),
+              hidden=np.arange(min(int(neurons), like["M"]["hh"].shape[0])))
     sp.update(rank=0, letter=letter, mass=float(mass), cap=float(cap), neurons=int(neurons),
               eye=round(float(np.clip(eye, *eye_limits(cfg.senses))), 2),
               eye_deg=[round(float(np.rad2deg(2 * h[0]))), round(float(np.rad2deg(2 * v[0])))],
@@ -768,18 +772,13 @@ def fossil_card(sp, unit, L):
                     ("births", f"{sp['births']:,}"),
                     ("specimen", "a member at its peak")], x, y + 78))
 
-    # the nervous system: nothing of it survives
-    s.append(heading(L["sec1"], "NERVOUS SYSTEM", W))
-    top, bot = L["y0"] - 14, L["key"] + 30
-    s.append(f'<rect x="{PAD + 30:.1f}" y="{top:.1f}" width="{W - 2 * PAD - 60:.1f}" height="{bot - top:.1f}" '
-             f'rx="10" fill="none" stroke="{RULE}" stroke-width="1" stroke-dasharray="5 5"/>')
-    n = sp["neurons"]
-    count = "no hidden neurons" if n == 0 else "1 hidden neuron" if n == 1 else f"{n} hidden neurons"
-    mid = (top + bot) / 2
-    s.append(text(cx, mid - 6, "brains don't fossilise", 24, FADED, "middle", HAND, "italic"))
-    s.append(text(cx, mid + 20, f"{count}; how they were wired is lost", 14.5, FADED, "middle", HAND, "italic"))
-    s.append(text(cx, mid + 40, "the birth log keeps each swimmer's body, not its connections", 11, FADED,
-                  "middle", SERIF, "italic"))
+    # the nervous system: its neurons are known, its connections are not
+    s.append(heading(L["sec1"], "NERVOUS SYSTEM, CONNECTIONS LOST", W))
+    g, _ = brain(sp, PAD, L["y0"], W - 2 * PAD, L["hy"], L["my"])
+    s.append(f'<g filter="url(#petrify)">{g}</g>')
+    s.append(text(cx, L["tally"], "connections don't fossilise", 13.5, FADED, "middle", HAND, "italic"))
+    s.append(text(cx, L["key"] + 14, "the birth log keeps each swimmer's body and neuron count, not its wiring",
+                  11, FADED, "middle", SERIF, "italic"))
 
     s += body_section(sp, unit, L, fossil=True)
     s.append("</g></svg>")
