@@ -104,15 +104,16 @@ def habitat(saved, tick, run):
     star = lambda *keys: "*" if any(k.startswith(keys) for k in changed) else ""
     w, e, pr, b = c.world, c.ecology, c.predation, c.brain
     rows = [
-        ("run", f"{run} · seed {c.seed}"),
+        ("run", run),
+        ("seed", f"{c.seed} · world layout {w.seed}" + star("world.seed")),
         ("length", f"{tick:,} ticks" if tick else "not recorded"),
-        ("water", f"{w.size:g} × {w.size:g} × {w.depth:g}, {w.n_obstacles} rocks"
+        ("world", f"{w.size:g} × {w.size:g} × {w.depth:g} deep, {w.n_obstacles} rocks"
          + star("world.size", "world.depth", "world.n_obstacles", "world.floor_amp", "world.current")),
-        ("plankton", f"{w.n_food} × {w.food_energy:g} energy, {w.food_patches} blooms"
+        ("food", f"{w.n_food} plankton, {w.food_energy:g} energy each"
          + star("world.n_food", "world.food_", "world.patch")),
-        ("carnivory", (f"on, at {pr.size_ratio:g}× prey mass" if pr.enabled else "off") + star("predation.")),
-        ("brains", f"{e.neuron_cost:g} energy/neuron/tick" + star("ecology.neuron_cost", "ecology.connection_cost")),
-        ("learning", ("Oja, within a lifetime" if b.plasticity != "none" else "none")
+        ("predation", (f"on, at {pr.size_ratio:g}× prey mass" if pr.enabled else "off") + star("predation.")),
+        ("brain cost", f"{e.neuron_cost:g}/neuron/tick" + star("ecology.neuron_cost", "ecology.connection_cost")),
+        ("learning", ("Oja, in lifetime" if b.plasticity != "none" else "none")
          + star("brain.plasticity", "brain.eta_max")),
     ]
     return rows, [setting(k, saved) for k in changed]
@@ -129,7 +130,7 @@ def setting(key, saved):
     return f"{ALIAS.get(key, f)}={v}"
 
 
-def describe(eco, slot, members, pop, run, rank, saved, tick):
+def describe(eco, slot, members, pop, run, rank, saved, tick, n_species=None):
     g, w, cfg, L = eco.genomes, eco.world, eco.cfg, eco.senses
     M = {k: g.M[k][slot] for k in MATRICES}
     Wt = {k: g.W[k][slot] * M[k] for k in MATRICES}
@@ -143,7 +144,7 @@ def describe(eco, slot, members, pop, run, rank, saved, tick):
         hidden=np.flatnonzero(g.neuron[slot]), neurons=int(eco.n_neurons[slot]), conns=int(eco.n_conns[slot]),
         mass=float(w.mass[slot]), cap=float(w.cap[slot]),
         eta=float(eco.brains.eta[slot]) if plastic else None, eta_max=cfg.brain.eta_max,
-        share=members.size / pop, count=members.size, pop=pop,
+        share=members.size / pop, count=members.size, pop=pop, n_species=n_species or rank,
         gen=int(np.median(eco.generation[members])),
         agent_radius=cfg.world.agent_radius, **L.eye_info(slot))
 
@@ -372,8 +373,8 @@ def key(cx, y, w, stats):
     rows = [
         [("line", EXCITE, "excites"), ("line", INHIBIT, "inhibits"), ("loop", INK, "memory loop"),
          ("hidden", None, "hidden neuron"), ("motor", None, "motor")],
-        [("cell", None, "darker sense: more wired in"), ("thick", INK, "thicker: stronger"),
-         ("text", None, f"strongest {stats['shown']} of {stats['total']} drawn")],
+        [("cell", None, "darker sense: more wired in"),
+         ("text", None, f"strongest {stats['shown']} of {stats['total']} connections drawn")],
         [("text", None, "grids drawn as the eye sees: left to right, top row looking up")],
     ]
     size, lh = 11, 17
@@ -403,10 +404,6 @@ def key(cx, y, w, stats):
                 for q, a in enumerate((0.12, 0.45, 0.9)):
                     s.append(f'<rect x="{x + q * 6:.1f}" y="{my - 3:.1f}" width="5.4" height="5.4" '
                              f'fill="{WASH["closeness"]}" fill-opacity="{a}"/>')
-            elif kind == "thick":
-                for q, sw_ in enumerate((0.4, 1.0, 1.9)):
-                    s.append(f'<line x1="{x + q * 6.5:.1f}" y1="{my + 4:.1f}" x2="{x + q * 6.5 + 4:.1f}" '
-                             f'y2="{my - 4:.1f}" stroke="{col}" stroke-width="{sw_}"/>')
             lx = x if kind == "text" else x + sw + 5
             s.append(text(lx, ty, label, size, FADED, "start", SERIF, "italic"))
             x += iw + 18
@@ -463,7 +460,7 @@ def border(W, H, inset=19, r=12, gap=5.5):
 # ---------------------------------------------------------------- the card
 PAD = 18
 MARGIN = 26                     # room around the card's content for the border
-PANEL_W, PANEL_H = 286, 214     # the typed habitat label, top left
+PANEL_W, PANEL_H = 286, 229     # the typed habitat label, top left
 CHANGED_LINES = 3               # lines kept for the list of changed settings
 LH = 15                         # typed line height
 
@@ -522,24 +519,27 @@ def habitat_panel(sp, x, y):
     return "\n".join(s)
 
 
-ORDINAL = ["", "the most numerous", "the second most numerous", "the third most numerous",
-           "the fourth most numerous", "the fifth most numerous", "the sixth most numerous"]
+def facts(rows, x, y, lh=19):
+    """Label-and-value rows under a page title: small capitals, then the value in italic."""
+    s = []
+    for i, (k, v) in enumerate(rows):
+        s.append(text(x, y + i * lh, k.upper(), 8.5, FADED, "start", SERIF, extra='letter-spacing="0.6"'))
+        s.append(text(x + 106, y + i * lh, v, 12.5, INK, "start", SERIF, "italic"))
+    return "\n".join(s)
 
 
-def species_block(sp, cx, y):
-    """Who this is: the species' rank in its run, its share of the population, its age in generations."""
-    s = [text(cx, y + 18, "SPECIMEN", 10.5, FADED, "middle", SERIF, extra='letter-spacing="3"'),
-         text(cx, y + 54, f"Species {sp['rank']}", 30, INK, "middle", SERIF, "italic"),
-         text(cx, y + 76, f"{ORDINAL[min(sp['rank'], 6)]} in its run", 12.5, FADED, "middle", SERIF, "italic")]
-    bw, by = 176, y + 98
-    s.append(f'<rect x="{cx - bw / 2:.1f}" y="{by:.1f}" width="{bw * sp["share"]:.1f}" height="8" '
+def species_block(sp, x, y):
+    """Who this is: the species' size and rank in its run and its age in generations."""
+    s = [text(x, y + 30, f"Species {sp['rank']}", 30, INK, "start", SERIF, "italic")]
+    bw, by = 210, y + 44
+    s.append(f'<rect x="{x:.1f}" y="{by:.1f}" width="{bw * sp["share"]:.1f}" height="8" '
              f'fill="{species_wash(sp["rank"])}" filter="url(#watercolour)"/>')
-    s.append(f'<rect x="{cx - bw / 2:.1f}" y="{by:.1f}" width="{bw}" height="8" fill="none" stroke="{INK}" '
+    s.append(f'<rect x="{x:.1f}" y="{by:.1f}" width="{bw}" height="8" fill="none" stroke="{INK}" '
              f'stroke-width="0.7"/>')
-    s.append(text(cx, by + 26, f"{sp['count']} of {sp['pop']} alive · {sp['share']:.0%}", 13.5, INK,
-                  "middle", SERIF, "italic"))
-    s.append(text(cx, by + 45, f"median generation {sp['gen']}", 12.5, FADED, "middle", SERIF, "italic"))
-    s.append(text(cx, by + 64, "drawn from its most typical member", 11, FADED, "middle", SERIF, "italic"))
+    s.append(facts([("alive", f"{sp['count']} of {sp['pop']} · {sp['share']:.0%}"),
+                    ("rank", f"{sp['rank']} of {sp['n_species']} species"),
+                    ("generation", f"{sp['gen']} (median)"),
+                    ("specimen", "its typical member")], x, by + 34))
     return "\n".join(s)
 
 
@@ -593,7 +593,7 @@ def card(sp, unit, L):
 
     # header: where it lived (typed), and who it is
     s.append(habitat_panel(sp, PAD, PAD))
-    s.append(species_block(sp, (PAD + PANEL_W + W - PAD) / 2 + 6, PAD))
+    s.append(species_block(sp, PAD + PANEL_W + 18, PAD + 4))
 
     # nervous system, with its key straight beneath
     s.append(heading(L["sec1"], "NERVOUS SYSTEM", W))
@@ -657,27 +657,27 @@ def tree_page(t, info, L):
     s.append(habitat_panel(info, PAD, PAD))
 
     # the run in numbers, opposite the label
-    bx, y = (PAD + PANEL_W + W - PAD) / 2 + 6, PAD
-    roots, nodes = t["roots"], t["nodes"]
-    s += [text(bx, y + 18, "THE RUN", 10.5, FADED, "middle", SERIF, extra='letter-spacing="3"'),
-          text(bx, y + 54, "Family tree", 30, INK, "middle", SERIF, "italic"),
-          text(bx, y + 76, "everyone alive at the end, traced back", 12.5, FADED, "middle", SERIF, "italic"),
-          text(bx, y + 92, "to the random newcomers it began with", 12.5, FADED, "middle", SERIF, "italic")]
-    facts = [f"{t['founders']:,} founders, {len(roots)} left descendants",
-             f"{t['births']:,} births, {t['ancestors'] - t['n_leaves']:,} on a living line",
-             f"{t['n_leaves']:,} alive at tick {info['now']:,}"]
-    for i, f in enumerate(facts):
-        s.append(text(bx, y + 122 + i * 19, f, 12.5 if i else 13.5, INK if i == 0 else FADED, "middle", SERIF,
-                      "italic"))
+    bx, y = PAD + PANEL_W + 18, PAD + 4
+    roots, nodes, dead = t["roots"], t["nodes"], t["dead"]
+    rows = [("founders", f"{t['founders']:,}, {len(roots)} with heirs"),
+            ("births", f"{t['births']:,}"),
+            ("alive at end", f"{t['n_leaves']:,}")]
+    if t["mrca"]:
+        rows.append(("common ancestor", f"tick {t['mrca'][0]:,}"))
+    if dead and dead[0]["peak"]:
+        big = max(dead, key=lambda d: d["peak"])
+        rows.append(("largest extinct", f"peak {big['peak']} alive"))
+    s += [text(bx, y + 30, "Family tree", 30, INK, "start", SERIF, "italic"), facts(rows, bx, y + 64)]
 
     s.append(heading(L["sec1"], "LINEAGE", W))
     top, bottom = L["sec1"] + 44, H - 150
     left, right = PAD + 62, W - PAD - 10
     now = max(info["now"], 1)
-    step = nice_step(now - min(nodes[r]["y"] for r in roots))
-    t0 = np.floor(min(nodes[r]["y"] for r in roots) / step) * step     # from the first surviving founder
+    first = min([nodes[r]["y"] for r in roots] + [d["y0"] for d in dead])
+    step = nice_step(now - first)
+    t0 = np.floor(first / step) * step           # from the first founder drawn
     ty = lambda tick: top + (bottom - top) * (tick - t0) / max(now - t0, 1)
-    n = max(t["n_leaves"], 1)
+    n = max(t["n_slots"], 1)
     tx = lambda x: left + (x + 0.5) * (right - left) / n
     colour = info["colours"]
 
@@ -696,11 +696,29 @@ def tree_page(t, info, L):
     s.append(f'<text transform="translate({PAD + 6},{(top + bottom) / 2:.1f}) rotate(-90)" font-family="{SERIF}" '
              f'font-size="11" font-style="italic" fill="{FADED}" text-anchor="middle">tick</text>')
 
+    # lines that died out: a faint stroke from where they left a living line to their last death
+    s.append(f'<g fill="none" stroke="{FADED}" stroke-linecap="round">')
+    for d in dead:
+        x, w = tx(d["x"]), 0.5 + 0.6 * np.log10(d["births"])
+        start = f"M{tx(d['from_x']):.1f},{ty(d['y0']):.1f} H{x:.1f}" if d["from_x"] is not None \
+            else f"M{x:.1f},{ty(d['y0']):.1f}"
+        s.append(f'<path d="{start} V{ty(d["y1"]):.1f}" stroke-width="{w:.2f}" stroke-opacity="0.6" '
+                 f'stroke-dasharray="3 2"/>')
+        s.append(f'<path d="M{x - 3:.1f},{ty(d["y1"]):.1f} h6" stroke-width="0.9" stroke-opacity="0.8"/>')
+    s.append("</g>")
+    if dead and dead[0]["peak"]:
+        big = max(dead, key=lambda d: d["peak"])
+        bx_ = tx(big["x"])
+        by_ = ty(big["y0"]) + 0.25 * (ty(big["y1"]) - ty(big["y0"]))
+        side = "right" if bx_ < cx else "left"
+        s.append(note(bx_, by_, bx_ + (40 if side == "right" else -40), by_ - 14,
+                      [f"peaked at {big['peak']} alive", f"gone by tick {big['y1']:,}"], side, size=13))
+
     # branches: from each branch point down to its children, an elbow per child
     s.append('<g fill="none" stroke-linecap="round" filter="url(#ink)">')
     for i, nd in sorted(nodes.items(), key=lambda kv: kv[1]["leaves"]):
         p = nd["parent"]
-        if p is None:
+        if p is None or "dead" in nd:
             continue
         pn = nodes[p]
         col = colour.get(nd["species"], INK) if nd["species"] is not None else INK
@@ -733,7 +751,7 @@ def tree_page(t, info, L):
     # the living along the bottom, marked by species
     ly = bottom + 6
     for i, nd in nodes.items():
-        if i < 0:
+        if i < 0 and "dead" not in nd:
             col = colour.get(nd["species"], FADED)
             s.append(f'<line x1="{tx(nd["x"]):.1f}" y1="{ly:.1f}" x2="{tx(nd["x"]):.1f}" y2="{ly + 8:.1f}" '
                      f'stroke="{col}" stroke-width="{max(0.6, min(2.5, 0.8 * (right - left) / n)):.2f}"/>')
@@ -742,7 +760,7 @@ def tree_page(t, info, L):
     # which colour is which species, and how to read the lines
     counts = {}
     for i, nd in nodes.items():
-        if i < 0:
+        if i < 0 and "dead" not in nd:
             counts[nd["species"]] = counts.get(nd["species"], 0) + 1
     items = [(colour[k], f"species {k}: {counts.get(k, 0)}") for k in sorted(colour)]
     if counts.get(0):
@@ -755,14 +773,12 @@ def tree_page(t, info, L):
         x += w + 16
     kw = W - 2 * PAD - 40
     ky = ly + 48
-    s.append(f'<rect x="{cx - kw / 2:.1f}" y="{ky:.1f}" width="{kw:.1f}" height="44" rx="3" fill="none" '
+    s.append(f'<rect x="{cx - kw / 2:.1f}" y="{ky:.1f}" width="{kw:.1f}" height="30" rx="3" fill="none" '
              f'stroke="{RULE}" stroke-width="0.9"/>')
     s.append(f'<rect x="{cx - 18:.1f}" y="{ky - 6:.1f}" width="36" height="12" fill="{PAPER}"/>')
     s.append(text(cx, ky + 3.5, "KEY", 9.5, FADED, "middle", SERIF, extra='letter-spacing="2.5"'))
-    s.append(text(cx, ky + 21, "time runs down · a fork is a parent with more than one living line below it",
-                  11, FADED, "middle", SERIF, "italic"))
-    s.append(text(cx, ky + 37, "the heavier the line, the more of the living descend from it · lines that "
-                  "died out are left off", 11, FADED, "middle", SERIF, "italic"))
+    s.append(text(cx, ky + 20, "a fork is a parent with more than one living line below it · dashed lines "
+                  "died out (the largest only)", 11, FADED, "middle", SERIF, "italic"))
     s.append("</g></svg>")
     return "\n".join(s)
 
@@ -787,9 +803,9 @@ def main():
         saved = json.loads(str(d["config"]))         # as run, before loading changed anything
         tick = int(d["tick"]) if "tick" in d.files else None
         found, pop = species(eco)
-        run = Path(path).stem
+        run = eco.name                               # older saves: the file's name
         for k, (slot, members) in enumerate(found[:a.per_run]):
-            specs.append(describe(eco, slot, members, pop, run, k + 1, saved, tick))
+            specs.append(describe(eco, slot, members, pop, run, k + 1, saved, tick, len(found)))
         if "lineage" in d.files:
             species_of = {int(eco.uid[m]): k + 1 for k, (_, members) in enumerate(found[:a.per_run])
                           for m in members}

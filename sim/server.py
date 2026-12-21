@@ -83,7 +83,7 @@ class SimHost:
             self._install(Ecosystem(cfg))
             self.msg = "restarted with current settings"
         elif cmd == "save":
-            path = ROOT / "runs" / f"eco-{time.strftime('%Y%m%d-%H%M%S')}.npz"
+            path = ROOT / "runs" / f"{self.eco.name}-t{self.eco.world.tick}.npz"
             path.parent.mkdir(exist_ok=True)
             self.eco.save(path)
             self.msg = f"saved runs/{path.name}"

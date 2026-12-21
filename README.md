@@ -31,19 +31,20 @@ predators it shrank.
 </p>
 
 Each card is one species. A typed label in the top-left corner describes the
-habitat and run: how long it ran, the water, the plankton, carnivory, what
-brains cost, and every setting that differs from the default, written the way
-`sim.run --set` takes it. Opposite it is the species: its rank in the run, its
-share of the population and its median generation. Below that are its nervous
+run: its name, its seeds, how long it ran, the world, the food, predation, what
+brains cost, learning, and every setting that differs from the default,
+written the way `sim.run --set` takes it. Opposite it is the species: its share
+of the population, its rank and its median generation. Below that are its nervous
 system (retina grids and named body senses along the top, hidden neurons,
 motors; sepia connections excite, indigo inhibit) with a key straight
 underneath, and then its body, with notes on its eye, fat store and mass.
 
-Runs also keep a birth log (every swimmer's parent and birth tick), so each run
-gets a family tree page, `<run>-tree.svg`, to lead its species cards: everyone
-alive at the end traced back to the random newcomers the run started with,
-coloured by species to match the cards. Runs saved before the birth log existed
-get cards but no tree. Make cards from your own saved runs, one SVG per species:
+Runs also keep a birth log (every swimmer's parent, birth and death), so each
+run gets a family tree page, `<run>-tree.svg`, to lead its species cards:
+everyone alive at the end traced back to the random newcomers the run started
+with, coloured by species to match the cards. The largest lines that died out
+are drawn too, dashed, ending where their last member died. Runs saved before
+the birth log existed get cards but no tree. Make cards from your own saved runs, one SVG per species:
 
 ```bash
 uv run python -m sim.specimens runs/*.npz --per-run 2 --out-dir docs/specimens
@@ -86,8 +87,13 @@ uv run python -m sim.server            # open http://localhost:8765
 - **Settings panel:** every setting in `sim/config.py`, generated from the code.
   **LIVE** settings apply instantly. The others are held until you press
   **Restart**.
-- **Turbo** runs as fast as the CPU allows. **Save** writes the living genomes
-  and all settings to `runs/`.
+- **Turbo** runs as fast as the CPU allows. **Save** writes the living genomes,
+  all settings and the birth log to `runs/<name>-t<tick>.npz`.
+
+Every run gets a short random name (like `k7q2mz`) when it starts, shown in the
+Ecosystem panel and kept when a saved run is loaded; `sim.run --name` sets your
+own. The seed is a separate setting, not a count of runs: it seeds the run's random
+draws (the world layout has its own, `world.seed`).
 
 **Headless** (long runs, bigger machines), with any setting overridden:
 

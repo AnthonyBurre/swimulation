@@ -18,10 +18,19 @@ field of view, cone width and sight range (senses.py).
 """
 
 import json
+import secrets
+from pathlib import Path
 
 import numpy as np
 
-LINEAGE = ("uid", "parent", "tick", "neurons", "cap", "eye")   # one record per individual ever born
+# one record per individual ever born: died is the tick it died, -1 while alive
+LINEAGE = ("uid", "parent", "tick", "neurons", "cap", "eye", "died")
+NAME_CHARS = "abcdefghjkmnpqrstuvwxyz23456789"     # no 0/o, 1/l/i
+
+
+def new_name():
+    """A short random run name, e.g. 'k7q2mz'. Not from the run's seed, so it never shifts the sim."""
+    return "".join(secrets.choice(NAME_CHARS) for _ in range(6))
 
 from .brain import Brains
 from .config import SimConfig, from_dict, to_dict
@@ -30,12 +39,13 @@ from .senses import Senses, eye_limits
 from .world import MOTORS, World
 
 SAMPLE_EVERY = 50
-EXTRA = ("config", "generation", "tick", "uid", "next_uid", "lineage")   # saved arrays that aren't genome
+EXTRA = ("config", "generation", "tick", "uid", "next_uid", "lineage", "name")   # saved arrays that aren't genome
 
 
 class Ecosystem:
-    def __init__(self, cfg: SimConfig):
+    def __init__(self, cfg: SimConfig, name=None):
         self.cfg = cfg
+        self.name = name or new_name()
         N = cfg.ecology.capacity
         self.rng = np.random.default_rng(cfg.seed)
         self.world = World(cfg.world, N, self.rng, cfg.body, cfg.predation)
@@ -51,6 +61,7 @@ class Ecosystem:
         self.n_conns = np.zeros(N, np.int64)
         self.next_uid = 0
         self._lineage = []                           # chunks of birth records, see LINEAGE
+        self._deaths = []                            # chunks of (uid, tick), folded into the records
         self.births = self.starved = self.died_old = self.newcomers = self.eaten = 0
         self.history = {k: [] for k in ("population", "mean generation", "food/agent/1k",
                                         "mean neurons", "mean connections", "mean mass", "mean eye")}
@@ -70,8 +81,8 @@ class Ecosystem:
         if record:
             self._lineage.append(np.stack([self.uid[idx], self.parent_uid[idx], np.full(n, self.world.tick),
                                            self.n_neurons[idx], np.round(self.genomes.cap[idx]),
-                                           np.round(self.genomes.eye[idx] * 1000)]).T.astype(np.int64))
-            if len(self._lineage) >= 1000:
+                                           np.round(self.genomes.eye[idx] * 1000), np.full(n, -1)]).T.astype(np.int64))
+            if len(self._lineage) >= 1000 or len(self._deaths) >= 1000:
                 self.lineage()                       # fold the small chunks into one
         self.world.cap[idx] = self.genomes.cap[idx]
         self.senses.eye[idx] = self.genomes.eye[idx]
@@ -117,9 +128,13 @@ class Ecosystem:
         obs = self.senses.observe(w)
         motors = self.brains.think(obs, w.alive)
         upkeep = e.neuron_cost * self.n_neurons + e.connection_cost * self.n_conns
+        was = w.alive.copy()
         ate, starved = w.step(motors, upkeep)
         old = w.alive & (w.age > e.max_age)
         w.kill(old)
+        gone = np.flatnonzero(was & ~w.alive)             # before births reuse the slots
+        if gone.size:
+            self._deaths.append(np.stack([self.uid[gone], np.full(gone.size, w.tick)]).T)
         self.starved += int(starved.sum())
         self.eaten += int(w.eaten.sum())
         self.died_old += int(old.sum())
@@ -152,7 +167,7 @@ class Ecosystem:
     def status(self):
         w = self.world
         al = w.alive
-        s = {"tick": w.tick, "population": int(al.sum()), "births": self.births,
+        s = {"run": self.name, "tick": w.tick, "population": int(al.sum()), "births": self.births,
              "starved": self.starved, "eaten": self.eaten, "died of age": self.died_old,
              "random newcomers": self.newcomers}
         if al.any():
@@ -201,13 +216,18 @@ class Ecosystem:
             return np.zeros((0, len(LINEAGE)), np.int64)
         if len(self._lineage) > 1:
             self._lineage = [np.concatenate(self._lineage)]
-        return self._lineage[0]
+        lin = self._lineage[0]
+        if self._deaths:
+            dead = np.concatenate(self._deaths)
+            lin[dead[:, 0], LINEAGE.index("died")] = dead[:, 1]
+            self._deaths = []
+        return lin
 
     # ---------------------------------------------------------------- persistence
     def save(self, path):
         al = np.flatnonzero(self.world.alive)
         np.savez_compressed(path, config=json.dumps(to_dict(self.cfg)), tick=self.world.tick,
-                            generation=self.generation[al], uid=self.uid[al], next_uid=self.next_uid,
+                            generation=self.generation[al], uid=self.uid[al], next_uid=self.next_uid, name=self.name,
                             lineage=self.lineage(), **self.genomes.export(al))
 
     @classmethod
@@ -221,7 +241,7 @@ class Ecosystem:
             raise SystemExit(f"{path} was saved before the two-channel retina (closeness + size) and its "
                              "brains are wired for the old sensor layout, so it can't be loaded")
         cfg.ecology.initial = 0
-        eco.__init__(cfg)
+        eco.__init__(cfg, str(d["name"]) if "name" in d.files else Path(path).stem)
         n = min(len(d["neuron"]), eco.world.N)
         idx = np.arange(n)
         eco.genomes.load(idx, {k: d[k][:n] for k in d.files if k not in EXTRA}, cfg.world.max_energy)
@@ -232,6 +252,8 @@ class Ecosystem:
             eco._register(idx, record=False)
             eco.uid[idx] = d["uid"][:n]
             lin = d["lineage"]
+            if lin.shape[1] < len(LINEAGE):       # saved before deaths were recorded: unknown
+                lin = np.hstack([lin, np.full((len(lin), len(LINEAGE) - lin.shape[1]), -1)])
             eco.parent_uid[idx] = lin[eco.uid[idx], 1]
             eco.next_uid = int(d["next_uid"])
             eco._lineage = [lin]

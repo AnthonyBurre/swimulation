@@ -22,6 +22,8 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--ticks", type=int, default=50_000)
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--name", help="name for the run (default: a random one like k7q2mz); a loaded run keeps "
+                                  "its own unless this is given")
     p.add_argument("--set", action="append", metavar="GROUP.FIELD=VALUE")
     p.add_argument("--load")
     p.add_argument("--save")
@@ -31,10 +33,11 @@ def main():
     if a.load:
         eco = Ecosystem.load(a.load)
         apply(eco.cfg, parse_overrides(a.set), live_only=True)
+        eco.name = a.name or eco.name
     else:
         cfg = SimConfig(seed=a.seed)
         apply(cfg, parse_overrides(a.set))
-        eco = Ecosystem(cfg)
+        eco = Ecosystem(cfg, a.name)
     t0 = time.perf_counter()
     for i in range(1, a.ticks + 1):
         eco.step()
