@@ -2,9 +2,13 @@
 
     uv run python -m sim.specimens runs/*.npz --per-run 1 --out-dir docs/specimens
 
-For each saved run, the living population is grouped into species by genome
-similarity (swimmers whose wiring is close to a common "type specimen"), and
-the most numerous get a card each, named <run>-<rank>.svg. A card has three
+For each saved run, the living population is grouped into species by ancestry
+(sim/phylogeny.py, clades): a line drawn across the family tree a third of the
+way back from now to the common ancestor of the living, or at --species-cut;
+every line that crosses it, with all its living descendants, is one species.
+Runs saved before the birth log fall back to grouping by alike wiring. The most
+numerous species get a card each, named <run>-<rank>.svg; the card draws its
+typical member, the one whose wiring is nearest all the others'. A card has three
 parts, top to bottom:
 
     - a header: on the left a typed label describing the habitat and run (its
@@ -47,7 +51,7 @@ import numpy as np
 from .config import SimConfig, from_dict, to_dict
 from .ecology import LINEAGE, Ecosystem
 from .genome import MATRICES
-from .phylogeny import DIED, TICK, family_tree
+from .phylogeny import DIED, TICK, clades, family_tree
 from .senses import eye_limits
 from .world import MOTORS
 
@@ -73,10 +77,33 @@ def genome_vectors(eco, idx):
     return np.concatenate([(g.W[k][idx] * g.M[k][idx]).reshape(idx.size, -1) for k in MATRICES], axis=1)
 
 
-def species(eco, max_species=6):
-    """Greedy clustering: repeatedly take the genome with the most close relatives as a type
-    specimen and assign those relatives to its species. 'Close' is the 20th percentile of all
-    pairwise genome distances in this population."""
+def typical(eco, members):
+    """The member whose wiring is nearest all the others' (the medoid): the one a card draws."""
+    X = genome_vectors(eco, members).astype(np.float64)
+    sq = (X ** 2).sum(1)
+    D = np.sqrt(np.maximum(sq[:, None] + sq[None, :] - 2 * X @ X.T, 0))
+    return int(members[D.sum(1).argmin()])
+
+
+def species_by_ancestry(eco, cut=None):
+    """The living split into species by the family tree (phylogeny.clades). Returns
+    (cut tick, [dict(slot, members, ancestor, born)], population), largest species first."""
+    lin = eco.lineage()
+    alive = np.flatnonzero(eco.world.alive)
+    slot = {int(eco.uid[i]): int(i) for i in alive}
+    cut, groups = clades(lin, eco.uid[alive], eco.world.tick, cut)
+    found = []
+    for anc, uids in groups:
+        members = np.array([slot[int(u)] for u in uids])
+        found.append(dict(slot=typical(eco, members), members=members, ancestor=anc,
+                          born=int(lin[anc, TICK])))
+    return cut, found, len(alive)
+
+
+def species_by_wiring(eco, max_species=6):
+    """For runs saved without a birth log. Greedy clustering: repeatedly take the genome with
+    the most close relatives as a type specimen and assign those relatives to its species.
+    'Close' is the 20th percentile of all pairwise genome distances in this population."""
     alive = np.flatnonzero(eco.world.alive)
     X = genome_vectors(eco, alive).astype(np.float64)
     sq = (X ** 2).sum(1)
@@ -90,9 +117,9 @@ def species(eco, max_species=6):
         centre = int(near.sum(1).argmax())
         members = np.flatnonzero(near[centre])
         medoid = members[D[np.ix_(members, members)].sum(1).argmin()]
-        out.append((alive[medoid], alive[members]))
+        out.append(dict(slot=int(alive[medoid]), members=alive[members], ancestor=None, born=None))
         left[members] = False
-    return out, len(alive)
+    return None, out, len(alive)
 
 
 # ---------------------------------------------------------------- specimen data
@@ -160,7 +187,8 @@ def diet(saved, gained, members):
     return kind, f"{p:.0%} energy from prey"
 
 
-def describe(eco, slot, members, pop, run, rank, saved, tick, n_species=None, gained=None):
+def describe(eco, found, pop, run, rank, saved, tick, n_species=None, gained=None):
+    slot, members = found["slot"], found["members"]
     g, w, cfg, L = eco.genomes, eco.world, eco.cfg, eco.senses
     M = {k: g.M[k][slot] for k in MATRICES}
     Wt = {k: g.W[k][slot] * M[k] for k in MATRICES}
@@ -176,7 +204,7 @@ def describe(eco, slot, members, pop, run, rank, saved, tick, n_species=None, ga
         eta=float(eco.brains.eta[slot]) if plastic else None, eta_max=cfg.brain.eta_max,
         share=members.size / pop, count=members.size, pop=pop, n_species=n_species or rank,
         gen=int(np.median(eco.generation[members])),
-        diet=diet(saved, gained, members),
+        diet=diet(saved, gained, members), ancestor=found["ancestor"], born=found["born"],
         agent_radius=cfg.world.agent_radius, **L.eye_info(slot))
 
 
@@ -587,6 +615,8 @@ def species_block(sp, x, y):
                     ("rank", f"{sp['rank']} of {sp['n_species']} species"),
                     ("generation", f"{sp['gen']} (median)"),
                     *([("diet", measured)] if measured else []),
+                    *([("ancestor", f"#{sp['ancestor']} · tick {sp['born']:,}")]
+                      if sp.get("ancestor") is not None else []),
                     ("specimen", "its typical member")], x, by + 34))
     return "\n".join(s)
 
@@ -832,7 +862,7 @@ GLOSSARY = [
                  "population is below its minimum"),
     ("founder", "a newcomer whose line is still alive at the end"),
     ("line", "a swimmer and all its descendants"),
-    ("species", "the living, grouped by alike connection weights; numbered by size"),
+    ("species", "a line crossing the dashed cut, with all its living descendants; numbered by size"),
     ("common stock", "ancestors of more than one species, and their offspring that died out"),
     ("extinct line", "a line with no one alive at the end; the largest are lettered"),
 ]
@@ -883,6 +913,8 @@ def tree_page(t, info, L):
         rows.append(("most alive", f"{int(total[i]):,} at tick {int(bands['ticks'][i]):,}"))
     if t["mrca"]:
         rows.append(("common ancestor", f"tick {t['mrca'][0]:,}"))
+    if info.get("cut") is not None:
+        rows.append(("species", f"{info['n_species']}, cut at tick {info['cut']:,}"))
     if extinct:
         big = max(extinct, key=lambda r: r["peak"])
         rows.append(("largest extinct", f"line {letter[id(big)]}: {big['peak']} alive, gone by {big['y1']:,}"))
@@ -928,6 +960,11 @@ def tree_page(t, info, L):
         s.append(f'<path d="M{tx(pn["x"]):.1f},{ty(pn["y"]):.1f} H{tx(nd["x"]):.1f} V{ty(nd["y"]):.1f}" '
                  f'stroke="{col}" stroke-width="{w:.2f}" stroke-opacity="{0.85 if nd["leaves"] > 1 else 0.6}"/>')
     s.append("</g>")
+    if info.get("cut") is not None:           # where the tree is cut into species
+        cy = ty(info["cut"])
+        s.append(f'<line x1="{lx0:.1f}" y1="{cy:.1f}" x2="{lx1:.1f}" y2="{cy:.1f}" stroke="{INK}" '
+                 f'stroke-width="0.9" stroke-dasharray="5 4" stroke-opacity="0.7"/>')
+        s.append(text(lx1, cy - 5, "species cut", 10.5, FADED, "end", SERIF, "italic", halo=True))
     for r in roots:
         s.append(f'<circle cx="{tx(nodes[r]["x"]):.1f}" cy="{ty(nodes[r]["y"]):.1f}" r="3.2" fill="{PAPER}" '
                  f'stroke="{INK}" stroke-width="0.9"/>')
@@ -1050,6 +1087,9 @@ def main():
     p.add_argument("runs", nargs="+", help="saved runs (.npz)")
     p.add_argument("--out-dir", default="docs/specimens")
     p.add_argument("--per-run", type=int, default=1, help="species per run, most numerous first")
+    p.add_argument("--species-cut", type=int, default=None,
+                   help="tick to cut each run's family tree at into species (default: a third of the way "
+                        "back from now to the common ancestor of the living)")
     p.add_argument("--unit", type=float, default=38.0,
                    help="drawing scale: body radius in px of a mass-1 swimmer. Keep it the same across "
                         "batches and every card is comparable")
@@ -1064,14 +1104,15 @@ def main():
         d = np.load(path)
         saved = json.loads(str(d["config"]))         # as run, before loading changed anything
         tick = int(d["tick"]) if "tick" in d.files else None
-        found, pop = species(eco)
+        logged = "lineage" in d.files
+        cut, found, pop = species_by_ancestry(eco, a.species_cut) if logged else species_by_wiring(eco)
         run = eco.name                               # older saves: the file's name
-        for k, (slot, members) in enumerate(found[:a.per_run]):
-            specs.append(describe(eco, slot, members, pop, run, k + 1, saved, tick, len(found),
+        for k, f in enumerate(found[:a.per_run]):
+            specs.append(describe(eco, f, pop, run, k + 1, saved, tick, len(found),
                                   d["gained"] if "gained" in d.files else None))
-        if "lineage" in d.files:
-            species_of = {int(eco.uid[m]): k + 1 for k, (_, members) in enumerate(found[:a.per_run])
-                          for m in members}
+        if logged:
+            shown = found[:max(a.per_run, len(SPECIES_INK))]     # coloured on the lineages page
+            species_of = {int(eco.uid[m]): k + 1 for k, f in enumerate(shown) for m in f["members"]}
             t = family_tree(eco.lineage(), eco.uid[np.flatnonzero(eco.world.alive)], eco.world.tick, species_of)
             rows, changed = habitat(saved, tick, run)
             extinct = [r for r in (t["bands"] or {"rows": []})["rows"] if r["kind"] == "extinct"]
@@ -1081,8 +1122,9 @@ def main():
             preds = saved.get("predation", {}).get("enabled", False)
             trees.append((run, t, dict(rows=rows, changed=changed, now=eco.world.tick,
                                        title="Open feeding" if preds else "Plankton only",
-                                       ratio=from_dict(saved).predation.size_ratio,
-                                       colours={k + 1: species_ink(k + 1) for k in range(len(found[:a.per_run]))})))
+                                       ratio=from_dict(saved).predation.size_ratio, cut=cut,
+                                       n_species=len(found),
+                                       colours={k + 1: species_ink(k + 1) for k in range(len(shown))})))
         else:
             print(f"{path}: no birth log (saved before lineage was recorded), so no lineages page")
     if not specs:

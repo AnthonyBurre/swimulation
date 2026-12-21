@@ -93,6 +93,19 @@ motors; sepia connections excite, indigo inhibit) with a key straight
 underneath, and then its body, with notes on its eye, fat store and mass, over a scale
 bar in world units that is the same on every card.
 
+Species are drawn from the family tree, not from how alike swimmers look:
+swimmers have one parent and never interbreed, so ancestry is what ties them
+together. Each run's tree is cut across at one tick, a third of the way back
+from the end to the common ancestor of everyone alive (`--species-cut TICK`
+sets it yourself). Every line crossing the cut, with all its living
+descendants, is one species, numbered by size and named on its card by that
+ancestor's id and birth tick. The cut is measured on each run's own tree
+because runs breed at very different speeds. A run whose tree has a few deep
+splits gives a few large species. One that kept branching evenly gives many
+small ones. The card draws the species' typical member, the one whose wiring
+is nearest all the others'. Runs saved before the birth log fall back to
+grouping by alike wiring.
+
 Runs also keep a birth log (every swimmer's parent, birth and death), so each
 run gets a lineages page, `<run>-lineages.svg`, to lead its species cards. It is
 as tall as a card but wider, with two views on one time axis. On the left, the
