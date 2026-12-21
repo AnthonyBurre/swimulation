@@ -21,9 +21,11 @@ parts, top to bottom:
     - the body on its side, with handwritten notes on its eye, fat store and
       mass, and a scale bar in world units beneath
 
-Runs saved with a birth log also get <run>-tree.svg, a family tree to go in front of
-their cards: everyone alive at the end traced back to their founders (sim/phylogeny.py),
-coloured by species with the same ink as the cards, under the same habitat label.
+Runs saved with a birth log also get <run>-tree.svg to go in front of their cards: as tall as
+a card, wider, under the same habitat label, with two views on one time axis
+(sim/phylogeny.py): the ancestry of everyone alive at the end, coloured by species with the
+same ink as the cards, and the whole population at each tick stacked by line, including the
+lines that died out.
 
 Every card is drawn at the same scale (--unit), and cards made together share
 one size, so they can be set side by side with their fish level. A ticket-style
@@ -648,82 +650,93 @@ def nice_step(span, n=6):
     return float(next(m * mag for m in (1, 2, 2.5, 5, 10) if m * mag >= raw))
 
 
+STOCK, OTHERS, LOST = "#8a7a62", "#c3b496", "#ddd2ba"       # population bands that aren't a species
+EXTINCT = ["#9b968b", "#b4afa3", "#8d8980", "#a9a498"]         # lines that died out, alternating
+
+
+def panel_heading(x0, x1, y, label):
+    """A section title in small capitals, ruled out to the panel's own edges."""
+    tw, cx = est(label, 10.5, 0.92), (x0 + x1) / 2
+    return (f'<path d="M{x0:.1f},{y - 3.5:.1f} H{cx - tw / 2 - 10:.1f} M{cx + tw / 2 + 10:.1f},{y - 3.5:.1f} '
+            f'H{x1:.1f}" stroke="{INK}" stroke-opacity="0.55" stroke-width="0.7"/>'
+            + text(cx, y, label, 10.5, FADED, "middle", SERIF, extra='letter-spacing="3"'))
+
+
+def legend_row(items, x0, x1, y, size=11.5):
+    """Swatches and labels, centred between x0 and x1, wrapping onto a second line if need be."""
+    out, lines, cur, w = [], [], [], 0
+    for col, lab in items:
+        iw = 15 + est(lab, size, 0.47)
+        if cur and w + iw > x1 - x0:
+            lines.append((cur, w - 14))
+            cur, w = [], 0
+        cur.append((col, lab, iw))
+        w += iw + 14
+    if cur:
+        lines.append((cur, w - 14))
+    for k, (line, lw) in enumerate(lines):
+        x = (x0 + x1 - lw) / 2
+        for col, lab, iw in line:
+            out.append(f'<rect x="{x:.1f}" y="{y + k * 18 - 9:.1f}" width="10" height="10" fill="{col}" '
+                       f'stroke="{FADED}" stroke-width="0.4"/>')
+            out.append(text(x + 15, y + k * 18, lab, size, INK, "start", SERIF, "italic"))
+            x += iw + 14
+    return "\n".join(out), len(lines)
+
+
 def tree_page(t, info, L):
-    """The run's family tree: the living traced back to their founders, coloured by species,
-    with the habitat label on top. Same size as the cards made with it."""
-    W, H = L["W"], L["H"]
-    cx = W / 2
+    """The run on one page: the habitat label, its figures, and two views on one time axis: the
+    ancestry of the living (left) and the whole population by line (right). Wider than a card,
+    as tall as one, so it can lead a row of them."""
+    H = L["H"]
+    W = max(L["W"], round(H))
     s = sheet(W, H)
     s.append(habitat_panel(info, PAD, PAD))
+    roots, nodes, bands = t["roots"], t["nodes"], t["bands"]
+    extinct = [r for r in bands["rows"] if r["kind"] == "extinct"] if bands else []
+    letter = {id(r): "ABCDEFGHJK"[i] for i, r in enumerate(extinct)}
 
-    # the run in numbers, opposite the label
-    bx, y = PAD + PANEL_W + 18, PAD + 4
-    roots, nodes, dead, rest = t["roots"], t["nodes"], t["dead"], t["rest"]
-    shapes = dead + ([rest] if rest else [])
-    rows = [("founders", f"{t['founders']:,}, {len(roots)} with heirs"),
+    # the run in figures, opposite the label
+    rows = [("founders", f"{t['founders']:,}, {len(roots)} with heirs alive"),
             ("births", f"{t['births']:,}"),
             ("alive at end", f"{t['n_leaves']:,}")]
+    if bands:
+        total = sum(r["counts"] for r in bands["rows"])
+        i = int(total.argmax())
+        rows.append(("most alive", f"{int(total[i]):,} at tick {int(bands['ticks'][i]):,}"))
     if t["mrca"]:
         rows.append(("common ancestor", f"tick {t['mrca'][0]:,}"))
-    if dead and dead[0]["peak"]:
-        big = max(dead, key=lambda d: d["peak"])
-        rows.append(("largest extinct", f"{big['peak']} alive at its peak"))
-    s += [text(bx, y + 30, "Family tree", 30, INK, "start", SERIF, "italic"), facts(rows, bx, y + 64)]
+    if extinct:
+        big = max(extinct, key=lambda r: r["peak"])
+        rows.append(("largest extinct", f"line {letter[id(big)]}: {big['peak']} alive, gone by {big['y1']:,}"))
+    bx = PAD + PANEL_W + 28
+    s += [text(bx, PAD + 34, "Family tree", 30, INK, "start", SERIF, "italic"), facts(rows, bx, PAD + 68)]
 
-    s.append(heading(L["sec1"], "LINEAGE", W))
+    # one time axis for both views, ruled like a ledger
     top, bottom = L["sec1"] + 44, H - 150
-    left, right = PAD + 62, W - PAD - 10
+    axis = PAD + 56
+    lx0 = axis + 8
+    split = lx0 + 0.55 * (W - PAD - lx0 - 28)
+    px0, px1, lx1 = split + 28, W - PAD, split
     now = max(info["now"], 1)
-    first = min([nodes[r]["y"] for r in roots] + [d["y0"] for d in shapes])
-    step = nice_step(now - first)
-    t0 = np.floor(first / step) * step           # from the first founder drawn
-    ty = lambda tick: top + (bottom - top) * (tick - t0) / max(now - t0, 1)
-    n = max(t["n_slots"], 1)
-    tx = lambda x: left + (x + 0.5) * (right - left) / n
-    colour = info["colours"]
-
-    # time runs down the page: ruled like a ledger, labelled in ticks
+    step = nice_step(now)
+    ty = lambda tick: top + (bottom - top) * tick / now
     s.append(f'<g stroke="{RULE}" stroke-width="0.6">')
-    k = t0
+    k = 0.0
     while k <= now + 1e-9:
-        s.append(f'<line x1="{left - 6:.1f}" y1="{ty(k):.1f}" x2="{right:.1f}" y2="{ty(k):.1f}" '
-                 f'stroke-dasharray="1 3"/>')
+        s.append(f'<line x1="{axis:.1f}" y1="{ty(k):.1f}" x2="{px1:.1f}" y2="{ty(k):.1f}" stroke-dasharray="1 3"/>')
+        s.append(text(axis - 4, ty(k) + 3.5, f"{k:,.0f}", 9.5, FADED, "end", SERIF))
         k += step
     s.append("</g>")
-    k = t0
-    while k <= now + 1e-9:
-        s.append(text(left - 10, ty(k) + 3.5, f"{k:,.0f}", 9.5, FADED, "end", SERIF))
-        k += step
-    s.append(f'<text transform="translate({PAD + 6},{(top + bottom) / 2:.1f}) rotate(-90)" font-family="{SERIF}" '
+    s.append(f'<text transform="translate({PAD + 4},{(top + bottom) / 2:.1f}) rotate(-90)" font-family="{SERIF}" '
              f'font-size="11" font-style="italic" fill="{FADED}" text-anchor="middle">tick</text>')
+    s.append(panel_heading(lx0, lx1, L["sec1"], "ANCESTRY OF THE LIVING"))
+    s.append(panel_heading(px0, px1, L["sec1"], "POPULATION BY LINE"))
 
-    # lines that died out: shaded, as wide at each tick as their number alive (one slot a swimmer),
-    # joined by a dashed stroke to the living line they split from
-    slot = (right - left) / n
-    for d in shapes:
-        x, fill_op = tx(d["x"]), 0.16 if d.get("rest") else 0.3
-        if d.get("from_x") is not None:
-            s.append(f'<path d="M{tx(d["from_x"]):.1f},{ty(d["y0"]):.1f} H{x:.1f}" fill="none" stroke="{FADED}" '
-                     f'stroke-width="0.7" stroke-opacity="0.7" stroke-dasharray="2 2"/>')
-        if d["profile"] is None:                 # deaths not recorded: only its span is known
-            s.append(f'<path d="M{x:.1f},{ty(d["y0"]):.1f} V{ty(d["y1"]):.1f}" stroke="{FADED}" '
-                     f'stroke-width="1" stroke-dasharray="3 2" fill="none"/>')
-            continue
-        pts = [(ty(tk), a * slot / 2) for tk, a in d["profile"]]
-        outline = ([f"{x - hw:.1f},{yy:.1f}" for yy, hw in pts] + [f"{x + hw:.1f},{yy:.1f}" for yy, hw in pts[::-1]])
-        s.append(f'<polygon points="{" ".join(outline)}" fill="{FADED}" fill-opacity="{fill_op}" stroke="{FADED}" '
-                 f'stroke-width="0.6" stroke-opacity="0.7" stroke-linejoin="round"/>')
-    if dead and dead[0]["peak"]:                 # the biggest, labelled over its top
-        big = max(dead, key=lambda d: d["peak"])
-        bx_, by_ = tx(big["x"]), ty(big["y0"])
-        s.append(text(bx_, by_ - 20, f"peak {big['peak']} alive", 12, INK, "middle", HAND, "italic", halo=True))
-        s.append(text(bx_, by_ - 7, f"gone by {big['y1']:,}", 10.5, FADED, "middle", HAND, "italic", halo=True))
-    if rest and rest["peak"]:
-        rx, ry = tx(rest["x"]), ty(rest["y0"])
-        s.append(text(rx, ry - 6, f"{rest['lines']:,} smaller lines, died out", 11, FADED, "middle", SERIF,
-                      "italic", halo=True))
-
-    # branches: from each branch point down to its children, an elbow per child
+    # ---- left: the living traced back, coloured by species
+    n = max(t["n_leaves"], 1)
+    tx = lambda x: lx0 + (x + 0.5) * (lx1 - lx0) / n
+    colour = info["colours"]
     s.append('<g fill="none" stroke-linecap="round" filter="url(#ink)">')
     for i, nd in sorted(nodes.items(), key=lambda kv: kv[1]["leaves"]):
         p = nd["parent"]
@@ -732,38 +745,39 @@ def tree_page(t, info, L):
         pn = nodes[p]
         col = colour.get(nd["species"], INK) if nd["species"] is not None else INK
         w = 0.5 + 0.75 * np.log10(nd["leaves"])
-        op = 0.85 if nd["leaves"] > 1 else 0.6
         s.append(f'<path d="M{tx(pn["x"]):.1f},{ty(pn["y"]):.1f} H{tx(nd["x"]):.1f} V{ty(nd["y"]):.1f}" '
-                 f'stroke="{col}" stroke-width="{w:.2f}" stroke-opacity="{op}"/>')
+                 f'stroke="{col}" stroke-width="{w:.2f}" stroke-opacity="{0.85 if nd["leaves"] > 1 else 0.6}"/>')
     s.append("</g>")
-    for r in roots:                           # each surviving founder, at its arrival
+    for r in roots:
         s.append(f'<circle cx="{tx(nodes[r]["x"]):.1f}" cy="{ty(nodes[r]["y"]):.1f}" r="3.2" fill="{PAPER}" '
                  f'stroke="{INK}" stroke-width="0.9"/>')
-    r0 = min(roots, key=lambda r: (nodes[r]["x"], nodes[r]["y"])) if roots else None
-    if r0 is not None:
+    if roots:
+        r0 = min(roots, key=lambda r: (nodes[r]["x"], nodes[r]["y"]))
         fx, fy = tx(nodes[r0]["x"]), ty(nodes[r0]["y"])
         lines = ["founder" if len(roots) == 1 else f"{len(roots)} founders", "a random newcomer"]
-        if fx < cx:
-            s.append(note(fx + 4, fy, fx + 60, fy + 26, lines, "right"))
-        else:                                 # founders bunch to the right: label them from the left
-            s.append(note(fx - 4, fy, fx - 60, fy + 26, lines, "left"))
+        side = "right" if fx < (lx0 + lx1) / 2 else "left"
+        s.append(note(fx + (4 if side == "right" else -4), fy, fx + (56 if side == "right" else -56), fy + 26,
+                      lines, side))
     if t["mrca"]:
-        mt, depth = t["mrca"]
+        mt = t["mrca"][0]
         m = next(u for u, nd in nodes.items() if u >= 0 and nd["y"] == mt and nd["leaves"] == t["n_leaves"])
         mx, my = tx(nodes[m]["x"]), ty(mt)
         s.append(f'<circle cx="{mx:.1f}" cy="{my:.1f}" r="3" fill="{INK}"/>')
         s.append(note(mx - 4, my, mx - 30, my - 26, ["common ancestor"], "left", size=13))
-
-    # the living along the bottom, marked by species
+    for r in extinct:                         # where each extinct line split off, lettered
+        if r["anchor"] is None:
+            continue
+        ex, ey = tx(nodes[r["anchor"]]["x"]), ty(r["y0"])
+        s.append(f'<path d="M{ex:.1f},{ey - 4:.1f} l4,4 l-4,4 l-4,-4 z" fill="{PAPER}" stroke="{FADED}" '
+                 f'stroke-width="0.8"/>')
+        s.append(text(ex + 7, ey + 4, letter[id(r)], 10.5, FADED, "start", SERIF, "italic", halo=True))
     ly = bottom + 6
     for i, nd in nodes.items():
         if i < 0:
-            col = colour.get(nd["species"], FADED)
             s.append(f'<line x1="{tx(nd["x"]):.1f}" y1="{ly:.1f}" x2="{tx(nd["x"]):.1f}" y2="{ly + 8:.1f}" '
-                     f'stroke="{col}" stroke-width="{max(0.6, min(2.5, 0.8 * (right - left) / n)):.2f}"/>')
-    s.append(text(left - 10, ly + 7, "alive", 9.5, FADED, "end", SERIF, "italic"))
-
-    # which colour is which species, and how to read the lines
+                     f'stroke="{colour.get(nd["species"], FADED)}" '
+                     f'stroke-width="{max(0.6, min(2.5, 0.8 * (lx1 - lx0) / n)):.2f}"/>')
+    s.append(text(axis - 4, ly + 7, "alive", 9.5, FADED, "end", SERIF, "italic"))
     counts = {}
     for i, nd in nodes.items():
         if i < 0:
@@ -771,20 +785,60 @@ def tree_page(t, info, L):
     items = [(colour[k], f"species {k}: {counts.get(k, 0)}") for k in sorted(colour)]
     if counts.get(0):
         items.append((FADED, f"others: {counts[0]}"))
-    widths = [16 + est(lab, 12, 0.47) for _, lab in items]
-    x = cx - (sum(widths) + 16 * (len(items) - 1)) / 2
-    for (col, lab), w in zip(items, widths):
-        s.append(f'<rect x="{x:.1f}" y="{ly + 22:.1f}" width="10" height="10" fill="{col}"/>')
-        s.append(text(x + 15, ly + 31, lab, 12, INK, "start", SERIF, "italic"))
-        x += w + 16
-    kw = W - 2 * PAD - 40
-    ky = ly + 48
-    s.append(f'<rect x="{cx - kw / 2:.1f}" y="{ky:.1f}" width="{kw:.1f}" height="30" rx="3" fill="none" '
-             f'stroke="{RULE}" stroke-width="0.9"/>')
-    s.append(f'<rect x="{cx - 18:.1f}" y="{ky - 6:.1f}" width="36" height="12" fill="{PAPER}"/>')
-    s.append(text(cx, ky + 3.5, "KEY", 9.5, FADED, "middle", SERIF, extra='letter-spacing="2.5"'))
-    s.append(text(cx, ky + 20, "fork: a parent with several living lines below · shaded: lines that died "
-                  "out, as wide as their number alive", 10.5, FADED, "middle", SERIF, "italic"))
+    g, nl = legend_row(items, lx0, lx1, ly + 32)
+    s.append(g)
+    s.append(text((lx0 + lx1) / 2, ly + 32 + nl * 18 + 8, "a fork is a parent with several living lines below it; "
+                  "◇ marks where an extinct line split off", 10.5, FADED, "middle", SERIF, "italic"))
+
+    # ---- right: everyone alive at each tick, stacked by line
+    if not bands:
+        s.append(text((px0 + px1) / 2, (top + bottom) / 2, "deaths weren't recorded in this run,", 13, FADED,
+                      "middle", HAND, "italic"))
+        s.append(text((px0 + px1) / 2, (top + bottom) / 2 + 18, "so it can't be counted", 13, FADED, "middle",
+                      HAND, "italic"))
+    else:
+        ts, total = bands["ticks"], sum(r["counts"] for r in bands["rows"])
+        scale = (px1 - px0) / max(total.max(), 1)
+        ys = [ty(k) for k in ts]
+        base = np.zeros(len(ts))
+        legend = []
+        for r in bands["rows"]:
+            c = r["counts"]
+            if r["kind"] == "stock":
+                fill, stroke, lab = STOCK, INK, "common stock"
+            elif r["kind"] == "species":
+                fill = species_wash(r["species"]) if r["species"] else OTHERS
+                stroke = species_ink(r["species"]) if r["species"] else FADED
+                lab = f"species {r['species']}" if r["species"] else "others"
+            elif r["kind"] == "extinct":
+                i = extinct.index(r)
+                fill, stroke, lab = EXTINCT[i % len(EXTINCT)], FADED, None
+            else:
+                fill, stroke, lab = LOST, FADED, f"{r['lines']:,} small lines, died out"
+            if lab:
+                legend.append((fill, lab))
+            left_, right_ = base, base + c
+            pts = ([f"{px0 + a * scale:.1f},{y:.1f}" for a, y in zip(left_, ys)]
+                   + [f"{px0 + a * scale:.1f},{y:.1f}" for a, y in zip(right_[::-1], ys[::-1])])
+            s.append(f'<polygon points="{" ".join(pts)}" fill="{fill}" stroke="{stroke}" stroke-width="0.5" '
+                     f'stroke-opacity="0.6" stroke-linejoin="round"/>')
+            if r["kind"] == "extinct":           # its letter at its widest, if there's room
+                j = int(c.argmax())
+                if c[j] * scale >= 12:
+                    s.append(text(px0 + (left_[j] + c[j] / 2) * scale, ys[j] + 4, letter[id(r)], 11, INK,
+                                  "middle", SERIF, "italic"))
+            base = right_
+        if extinct:
+            legend.append((EXTINCT[0], f"lines that died out ({', '.join(letter[id(r)] for r in extinct)})"))
+        # a scale bar in swimmers
+        sb = nice_step(total.max(), 4)
+        s.append(f'<path d="M{px0:.1f},{ly + 4:.1f} v4 H{px0 + sb * scale:.1f} v-4" fill="none" stroke="{INK}" '
+                 f'stroke-width="0.8"/>')
+        s.append(text(px0 + sb * scale + 6, ly + 10, f"{sb:,.0f} swimmers", 9.5, FADED, "start", SERIF, "italic"))
+        g, nl = legend_row(legend, px0, px1, ly + 32)
+        s.append(g)
+        s.append(text((px0 + px1) / 2, ly + 32 + nl * 18 + 8, "a band is a line and its relatives that died out; "
+                      "width is the number alive", 10.5, FADED, "middle", SERIF, "italic"))
     s.append("</g></svg>")
     return "\n".join(s)
 

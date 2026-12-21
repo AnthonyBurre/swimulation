@@ -1,11 +1,16 @@
-"""Family trees from a run's birth log (Ecosystem.lineage): the ancestry of the swimmers alive at
-the end, traced back to the random newcomers ("founders") it started from.
+"""Family trees from a run's birth log (Ecosystem.lineage), in two views that share a time axis.
 
-Lines with a living descendant are drawn as a tree, keeping only the points where they split: a
-chain of single births is one branch. Every living swimmer is a leaf at the run's last tick, so
-the tree reads from the founders at the top down to today's population along the bottom. Lines
-that died out are drawn as shapes beside it, as wide at each tick as their number alive then, on
-the same scale as the leaves (one swimmer, one slot).
+Ancestry: the swimmers alive at the end traced back to the random newcomers ("founders") they
+descend from. Only lines with a living descendant are kept, and only the points where they
+split: a chain of single births is one branch. Every living swimmer is a leaf at the run's last
+tick.
+
+Population: everyone alive at each tick, sorted into bands. A band is a line and all its
+relatives that died out along the way: each surviving species (the ancestors only it descends
+from, and their other offspring), the common stock shared by several species, each of the
+largest lines that died out, and every other lost line together. The bands stack to the whole
+population, so a line that once dominated and was overtaken shows as a band that swells and
+then thins to nothing.
 """
 
 import numpy as np
@@ -15,8 +20,8 @@ from .ecology import LINEAGE
 UID, PARENT, TICK, DIED = (LINEAGE.index(k) for k in ("uid", "parent", "tick", "died"))
 
 
-def family_tree(lineage, alive_uids, now, species_of=None, max_dead=12):
-    """Lay out the ancestry of `alive_uids` as a dendrogram.
+def family_tree(lineage, alive_uids, now, species_of=None, max_dead=8, samples=240):
+    """Both views of a run.
 
     species_of: optional {uid: species number} for living swimmers; unlisted ones are 0.
     Returns a dict:
@@ -24,27 +29,26 @@ def family_tree(lineage, alive_uids, now, species_of=None, max_dead=12):
                 (id = -1 - uid); x in leaf slots (0 .. n_leaves-1), y in ticks; species = the one
                 species every leaf below shares, else None
         roots   ids of founders with living descendants
-        founders, births: how many newcomers and children the run had
+        founders, births, ancestors: newcomers, children, and how many of all are ancestors of
+                the living
         mrca    (tick, generations below its founder) of the last common ancestor of all living,
                 or None if they descend from more than one founder
-        dead    the largest lines that died out, each dict(x, from_x, y0, y1, births, peak, peak_tick,
-                profile, founder): x the centre of its slot range right of the living, from_x the
-                living line it split from (None for a founder's line), y0 where it split off (or its
-                founder arrived), y1 its last death, profile [(tick, number alive)], peak its most
-                alive at once; profile and peak are None when deaths weren't recorded
-        rest    the same for everyone else who died out, as one group (lines = how many lines),
-                so that at any tick the picture's width counts the whole population
+        bands   the population view, or None if deaths weren't recorded: dict(ticks, rows) where
+                rows is a list of dict(kind, species, counts, ...) in stacking order; kind is
+                "stock", "species", "extinct" (with y0, y1, peak, peak_tick, and anchor: the tree node
+                whose branch it split from, None for a founder's line) or "lost" (with lines)
     """
     lin = np.asarray(lineage)
     parent, tick = lin[:, PARENT], lin[:, TICK]
-    if not (lin[:, UID] == np.arange(len(lin))).all():
+    n = len(lin)
+    if not (lin[:, UID] == np.arange(n)).all():
         raise ValueError("birth log is not in uid order from 0")
-    alive = np.zeros(len(lin), bool)
+    alive = np.zeros(n, bool)
     alive[np.asarray(alive_uids, int)] = True
     species_of = species_of or {}
 
     # every ancestor of the living
-    on = np.zeros(len(lin), bool)
+    on = np.zeros(n, bool)
     front = np.flatnonzero(alive)
     while front.size:
         front = front[~on[front]]
@@ -53,14 +57,13 @@ def family_tree(lineage, alive_uids, now, species_of=None, max_dead=12):
         front = np.unique(front[front >= 0])
     marked = np.flatnonzero(on)                  # ascending uid = parents before children
 
-    n_child = np.zeros(len(lin), int)
+    n_child = np.zeros(n, int)
     has_parent = parent[marked] >= 0
     np.add.at(n_child, parent[marked][has_parent], 1)
-    branches = n_child + alive
-    key = on & ((parent < 0) | (branches >= 2) | alive)
+    key = on & ((parent < 0) | (n_child + alive >= 2) | alive)
 
     # nearest key ancestor (itself if key), in uid order
-    up = np.full(len(lin), -1)
+    up = np.full(n, -1)
     for u in marked:
         up[u] = u if key[u] else up[parent[u]]
 
@@ -74,17 +77,13 @@ def family_tree(lineage, alive_uids, now, species_of=None, max_dead=12):
             children[p].append(u)
         if alive[u]:                             # the living swimmer itself, as a leaf at `now`
             leaf = -1 - u
-            nodes[leaf] = dict(y=int(now), parent=u, species=species_of.get(u, 0))
+            nodes[leaf] = dict(y=int(now), parent=u, species=species_of.get(u, 0), leaves=1)
             children[u].append(leaf)
             children[leaf] = []
     roots = [u for u in children if u >= 0 and nodes[u]["parent"] is None]
 
-    # leaves below and shared species, children before parents (reverse uid order works:
-    # a child's uid is always larger, and a leaf is handled with its swimmer)
+    # leaves below and shared species, children before parents (a child's uid is always larger)
     for u in sorted((u for u in children if u >= 0), reverse=True):
-        for c in children[u]:
-            if c < 0:
-                nodes[c]["leaves"] = 1
         kids = [nodes[c] for c in children[u]]
         nodes[u]["leaves"] = sum(k["leaves"] for k in kids)
         sp = {k["species"] for k in kids}
@@ -92,8 +91,8 @@ def family_tree(lineage, alive_uids, now, species_of=None, max_dead=12):
 
     # leaf order: depth first, bigger subtrees and named species first, so species stay together
     def order(c):
-        n = nodes[c]
-        return (int(n["species"] in (None, 0)), n["species"] or 0, -n["leaves"])
+        nd = nodes[c]
+        return (int(nd["species"] in (None, 0)), nd["species"] or 0, -nd["leaves"])
     x = 0
     stack = sorted(roots, key=order, reverse=True)
     while stack:
@@ -107,13 +106,6 @@ def family_tree(lineage, alive_uids, now, species_of=None, max_dead=12):
         xs = [nodes[c]["x"] for c in children[u]]
         nodes[u]["x"] = (min(xs) + max(xs)) / 2
 
-    # everyone else, who died out: the largest lines one by one, the rest together, each as wide
-    # as its number alive, packed to the right of the living
-    dead, rest = extinct_lines(lin, on, key, now, max_dead)
-    for d in dead:
-        d["from_x"] = nodes[d["anchor"]]["x"] if d["anchor"] is not None else None
-    n_slots = pack(dead + ([rest] if rest else []), start=x + max(4, 0.03 * x))
-
     mrca = None
     if len(roots) == 1:
         u = roots[0]
@@ -123,47 +115,32 @@ def family_tree(lineage, alive_uids, now, species_of=None, max_dead=12):
         while parent[v] >= 0:
             v, depth = parent[v], depth + 1
         mrca = (int(tick[u]), depth)
-    return dict(nodes=nodes, children=children, roots=roots, n_leaves=x, n_slots=n_slots,
+    return dict(nodes=nodes, children=children, roots=roots, n_leaves=x,
                 founders=int((parent < 0).sum()), births=int((parent >= 0).sum()), mrca=mrca,
-                ancestors=int(on.sum()), dead=dead, rest=rest)
+                ancestors=int(on.sum()),
+                bands=population(lin, on, alive, key, nodes, now, max_dead, samples))
 
 
-def pack(shapes, start, gap=3):
-    """Place each shape (its widest point × its lifetime) in the first free column from `start`,
-    biggest first; sets its centre x. Returns the slots used in all."""
-    placed, right = [], start
-    for d in sorted(shapes, key=lambda d: -d["width"]):
-        o = start
-        while True:
-            clash = [p for p in placed if p[0] < o + d["width"] + gap and o < p[1] + gap
-                     and p[2] < d["y1"] and d["y0"] < p[3]]
-            if not clash:
-                break
-            o = max(p[1] for p in clash) + gap
-        placed.append((o, o + d["width"], d["y0"], d["y1"]))
-        d["x"] = o + d["width"] / 2
-        right = max(right, o + d["width"])
-    return int(np.ceil(right)) + 1
-
-
-def profile(births, deaths, y0, y1, samples=160):
-    """Number alive over [y0, y1] for one group: [(tick, alive)], ending at 0. None if the deaths
-    weren't recorded (saves from before deaths were logged)."""
-    if (deaths < 0).all() and deaths.size:
-        return None
-    b, d = np.sort(births), np.sort(deaths[deaths >= 0])
-    ts = np.unique(np.concatenate([np.linspace(y0, y1, samples).round(), [y0, y1]]))
-    alive = np.searchsorted(b, ts, "right") - np.searchsorted(d, ts, "right")
-    return list(zip(ts.astype(int).tolist(), np.maximum(alive, 0).tolist()))
-
-
-def extinct_lines(lin, on, key, now, max_dead):
-    """The largest lines with no living descendant, counted from where each left a living line,
-    and everyone else who isn't an ancestor of the living, as one group."""
+def population(lin, on, alive, key, nodes, now, max_dead, samples):
+    """Everyone alive at each tick, by band (see the module notes). None without death records."""
     parent, tick, died = lin[:, PARENT], lin[:, TICK], lin[:, DIED]
     n = len(lin)
-    size = np.ones(n, int)                       # births in each subtree, itself included
-    end = np.where(died >= 0, died, np.where(on, now, tick))   # last sign of life below it
+    if ((died < 0) & ~alive).any():
+        return None                              # someone's death wasn't recorded: can't count
+
+    # the band of each ancestor of the living: its species, or the common stock
+    below = np.full(n, -1)                       # nearest key node at or below, along its chain
+    for u in range(n - 1, -1, -1):
+        if on[u]:
+            if key[u]:
+                below[u] = u
+            p = parent[u]
+            if p >= 0 and on[p] and not key[p]:
+                below[p] = below[u]
+
+    # the largest lines that died out: the off-line subtrees with the most births
+    size = np.ones(n, int)
+    end = np.where(died >= 0, died, now)
     for u in range(n - 1, -1, -1):
         p = parent[u]
         if p >= 0:
@@ -173,36 +150,50 @@ def extinct_lines(lin, on, key, now, max_dead):
     cand = np.flatnonzero(top)
     cand = cand[size[cand] >= max(20, 0.01 * (parent >= 0).sum())]
     cand = cand[np.argsort(-size[cand])][:max_dead]
+    cand = cand[np.argsort(tick[cand])]          # stacked in the order they appeared
 
-    # which chosen line each individual belongs to, for its peak population
-    line = np.full(n, -1)
-    line[cand] = cand
+    # every individual's band, in uid order (parents first)
+    LOST = -1
+    band = np.full(n, LOST)
+    names = {}                                   # (kind, species or line root) -> band code
+    def code(kind, sp=None):
+        return names.setdefault((kind, sp), len(names))
+    xcode = {int(c): code("extinct", int(c)) for c in cand}
     for u in range(n):
-        if line[u] < 0 and parent[u] >= 0 and not on[u]:
-            line[u] = line[parent[u]]
-    # the branch each living-line ancestor sits on: its nearest key node at or below it
-    below = np.full(n, -1)
-    for u in range(n - 1, -1, -1):
         if on[u]:
-            if key[u]:
-                below[u] = u
-            p = parent[u]
-            if p >= 0 and on[p] and not key[p]:
-                below[p] = below[u]
+            sp = nodes[int(below[u])]["species"]
+            band[u] = code("stock") if sp is None else code("species", sp)
+        elif u in xcode:
+            band[u] = xcode[u]
+        elif parent[u] >= 0:
+            band[u] = band[parent[u]]
 
-    def group(members, **kw):
-        prof = profile(tick[members], died[members], kw["y0"], kw["y1"])
-        peak, peak_tick = (None, None) if prof is None else max(((a, t) for t, a in prof))
-        return dict(kw, births=int(members.size), peak=peak, peak_tick=peak_tick, profile=prof,
-                    width=float(peak or 1))
+    ts = np.unique(np.linspace(0, now, samples).round().astype(int))
+    def counts(members):
+        b, d = np.sort(tick[members]), np.sort(died[members][died[members] >= 0])
+        return np.searchsorted(b, ts, "right") - np.searchsorted(d, ts, "right")
 
-    out = []
-    for c in cand:
-        out.append(group(np.flatnonzero(line == c), anchor=None if parent[c] < 0 else int(below[parent[c]]),
-                         y0=int(tick[c]), y1=int(end[c]), founder=bool(parent[c] < 0)))
-    others = np.flatnonzero(~on & (line < 0))
-    rest = None
-    if others.size:
-        rest = group(others, anchor=None, y0=int(tick[others].min()), y1=int(end[others].max()), founder=False,
-                     lines=int(top.sum()) - len(out), rest=True)
-    return out, rest
+    rows = []
+    for (kind, sp), c in names.items():
+        row = dict(kind=kind, species=sp, counts=counts(np.flatnonzero(band == c)))
+        if kind == "extinct":
+            i = int(row["counts"].argmax())
+            row.update(y0=int(tick[sp]), y1=int(end[sp]), births=int(size[sp]),
+                       peak=int(row["counts"][i]), peak_tick=int(ts[i]),
+                       anchor=int(below[parent[sp]]) if parent[sp] >= 0 else None)
+        rows.append(row)
+    lost = np.flatnonzero(band == LOST)
+    if lost.size:
+        rows.append(dict(kind="lost", species=None, counts=counts(lost), lines=int(top.sum()) - len(cand)))
+
+    # stacking order: common stock, the species by number, others, then what died out, oldest first
+    def place(r):
+        if r["kind"] == "stock":
+            return (0, 0)
+        if r["kind"] == "species":
+            return (1, r["species"]) if r["species"] else (2, 0)
+        if r["kind"] == "extinct":
+            return (3, r["y0"])
+        return (4, 0)
+    rows.sort(key=place)
+    return dict(ticks=ts, rows=rows)

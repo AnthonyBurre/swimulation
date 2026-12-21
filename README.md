@@ -40,11 +40,17 @@ motors; sepia connections excite, indigo inhibit) with a key straight
 underneath, and then its body, with notes on its eye, fat store and mass.
 
 Runs also keep a birth log (every swimmer's parent, birth and death), so each
-run gets a family tree page, `<run>-tree.svg`, to lead its species cards:
-everyone alive at the end traced back to the random newcomers the run started
-with, coloured by species to match the cards. The largest lines that died out
-are drawn too, dashed, ending where their last member died. Runs saved before
-the birth log existed get cards but no tree. Make cards from your own saved runs, one SVG per species:
+run gets a family tree page, `<run>-tree.svg`, to lead its species cards. It is
+as tall as a card but wider, with two views on one time axis. On the left, the
+ancestry of everyone alive at the end, traced back to the random newcomers the
+run started with and coloured by species to match the cards. On the right, the
+whole population at each tick, stacked by line: each species with the relatives
+that died out along the way, the stock they share, the largest lines that died
+out (lettered, and marked on the tree where they split off), and every smaller
+lost line together. Runs saved before the birth log existed get cards but no
+tree; runs saved before deaths were logged get the ancestry only.
+
+Make cards from your own saved runs, one SVG per species:
 
 ```bash
 uv run python -m sim.specimens runs/*.npz --per-run 2 --out-dir docs/specimens
