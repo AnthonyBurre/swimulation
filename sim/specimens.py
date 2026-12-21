@@ -836,10 +836,19 @@ def tree_page(t, info, L):
                       HAND, "italic"))
     else:
         ts, total = bands["ticks"], sum(r["counts"] for r in bands["rows"])
-        scale = (px1 - px0) / max(total.max(), 1)
+        # the round step whose last tick sits closest above the peak, with 4 to 8 ticks
+        xstep = min({nice_step(total.max(), k) for k in range(4, 9)},
+                    key=lambda st: (np.ceil(total.max() / st) * st, -st))
+        xmax = np.ceil(total.max() / xstep) * xstep
+        scale = (px1 - px0) / xmax
+        ticks = np.arange(0, xmax + xstep / 2, xstep)
         ys = [ty(k) for k in ts]
         base = np.zeros(len(ts))
         legend = []
+        s.append(f'<g stroke="{RULE}" stroke-width="0.6" stroke-dasharray="1 3">')   # gridlines, on the paper
+        s += [f'<line x1="{px0 + v * scale:.1f}" y1="{top:.1f}" x2="{px0 + v * scale:.1f}" y2="{bottom:.1f}"/>'
+              for v in ticks[1:]]
+        s.append("</g>")
         for r in bands["rows"]:
             c = r["counts"]
             if r["kind"] == "stock":
@@ -868,14 +877,21 @@ def tree_page(t, info, L):
             base = right_
         if extinct:
             legend.append((EXTINCT[0], f"lines that died out ({', '.join(letter[id(r)] for r in extinct)})"))
-        # a scale bar in swimmers
-        sb = nice_step(total.max(), 4)
-        s.append(f'<path d="M{px0:.1f},{ly + 4:.1f} v4 H{px0 + sb * scale:.1f} v-4" fill="none" stroke="{INK}" '
-                 f'stroke-width="0.8"/>')
-        s.append(text(px0 + sb * scale + 6, ly + 10, f"{sb:,.0f} swimmers", 9.5, FADED, "start", SERIF, "italic"))
-        g, nl = legend_row(legend, px0, px1, ly + 32)
+        # the same gridlines faintly over the bands, then the axis: swimmers alive
+        s.append(f'<g stroke="{INK}" stroke-width="0.6" stroke-opacity="0.3" stroke-dasharray="1 3">')
+        s += [f'<line x1="{px0 + v * scale:.1f}" y1="{top:.1f}" x2="{px0 + v * scale:.1f}" y2="{bottom:.1f}"/>'
+              for v in ticks[1:]]
+        s.append("</g>")
+        s.append(f'<g stroke="{INK}" stroke-width="0.8"><line x1="{px0:.1f}" y1="{bottom:.1f}" x2="{px1:.1f}" '
+                 f'y2="{bottom:.1f}"/>')
+        s += [f'<line x1="{px0 + v * scale:.1f}" y1="{bottom:.1f}" x2="{px0 + v * scale:.1f}" y2="{bottom + 4:.1f}"/>'
+              for v in ticks]
+        s.append("</g>")
+        s += [text(px0 + v * scale, bottom + 15, f"{v:,.0f}", 9.5, FADED, "middle", SERIF) for v in ticks]
+        s.append(text((px0 + px1) / 2, bottom + 29, "swimmers alive", 10.5, FADED, "middle", SERIF, "italic"))
+        g, nl = legend_row(legend, px0, px1, ly + 46)
         s.append(g)
-        s.append(text((px0 + px1) / 2, ly + 32 + nl * 18 + 8, "a band is a line and its relatives that died out; "
+        s.append(text((px0 + px1) / 2, ly + 46 + nl * 18 + 8, "a band is a line and its relatives that died out; "
                       "width is the number alive", 10.5, FADED, "middle", SERIF, "italic"))
     s.append("</g></svg>")
     return "\n".join(s)
