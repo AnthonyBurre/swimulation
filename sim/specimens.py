@@ -26,7 +26,9 @@ Runs saved with a birth log also get <run>-lineages.svg to go in front of their 
 a card, wider, under the same habitat label, with two views on one time axis
 (sim/phylogeny.py): the ancestry of everyone alive at the end, coloured by species with the
 same ink as the cards, and the whole population at each tick stacked by line, including the
-lines that died out.
+lines that died out. If deaths were recorded, the largest line that died out also gets
+<run>-fossil.svg: a card for one of its members at its peak, body only, since the birth log
+keeps bodies (hidden-neuron count, fat store, eye) but not wiring.
 
 Every card is drawn at the same scale (--unit), and cards made together share
 one size, so they can be set side by side with their fish level. A ticket-style
@@ -43,9 +45,10 @@ from pathlib import Path
 import numpy as np
 
 from .config import SimConfig, from_dict, to_dict
-from .ecology import Ecosystem
+from .ecology import LINEAGE, Ecosystem
 from .genome import MATRICES
-from .phylogeny import family_tree
+from .phylogeny import DIED, TICK, family_tree
+from .senses import eye_limits
 from .world import MOTORS
 
 PAPER, INK, FADED, RULE = "#efe3c4", "#3f2c1b", "#7f6547", "#c9b48a"
@@ -59,6 +62,8 @@ SERIF = "Georgia,'Times New Roman',serif"
 TYPE = "'American Typewriter','Courier Prime','Courier New',Courier,monospace"
 MAX_EDGES = 90
 # one ink per species rank, the same on every card and tree: species 1 is always brick, and so on
+STONE, STONE_EDGE = "#cfc6b2", "#8c8270"      # a fossil's slab
+
 SPECIES_INK = ["#9c4a2f", "#3f6f73", "#a07a2c", "#6d4a6e", "#5f7240", "#4a5a7a"]
 
 
@@ -226,6 +231,17 @@ def defs():
     <stop offset="60%" stop-color="{INK}" stop-opacity="0"/>
     <stop offset="100%" stop-color="{INK}" stop-opacity="0.22"/>
   </radialGradient>
+  <filter id="petrify" x="-10%" y="-10%" width="120%" height="120%">
+    <feColorMatrix type="saturate" values="0"/>
+    <feComponentTransfer><feFuncR type="linear" slope="0.55" intercept="0.30"/>
+      <feFuncG type="linear" slope="0.55" intercept="0.28"/><feFuncB type="linear" slope="0.55" intercept="0.24"/>
+    </feComponentTransfer>
+  </filter>
+  <filter id="grain" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.6" numOctaves="2" seed="5"/>
+    <feColorMatrix values="0 0 0 0 0.35  0 0 0 0 0.32  0 0 0 0 0.27  0 0 0 0.35 0"/>
+    <feComposite in2="SourceGraphic" operator="in"/>
+  </filter>
   <pattern id="scales" width="7" height="6" patternUnits="userSpaceOnUse">
     <path d="M0,6 a3.5,3.5 0 0,1 7,0" fill="none" stroke="{INK}" stroke-opacity="0.28" stroke-width="0.6"/>
   </pattern>
@@ -639,10 +655,39 @@ def card(sp, unit, L):
     k, _ = key(cx, L["key"], W - 2 * PAD - 40, stats)
     s.append(k)
 
-    # the body on its side, with a scale bar in world units beneath
-    s.append(heading(L["sec2"], "BODY", W))
+    s += body_section(sp, unit, L)
+    s.append("</g></svg>")
+    return "\n".join(s)
+
+
+def slab(x0, y0, x1, y1):
+    """A rough slab of stone for a fossil to lie in."""
+    rng = np.random.default_rng(3)
+    pts, n, j = [], 5, 7
+    for i in range(n):
+        pts.append((x0 + (x1 - x0) * i / n, y0 + rng.uniform(-j, j)))
+    for i in range(n):
+        pts.append((x1 + rng.uniform(-j, j), y0 + (y1 - y0) * i / n))
+    for i in range(n):
+        pts.append((x1 - (x1 - x0) * i / n, y1 + rng.uniform(-j, j)))
+    for i in range(n):
+        pts.append((x0 + rng.uniform(-j, j), y1 - (y1 - y0) * i / n))
+    d = "M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in pts) + " Z"
+    return (f'<path d="{d}" fill="{STONE}" filter="url(#watercolour)"/>'
+            f'<path d="{d}" fill="{STONE}" filter="url(#grain)"/>'
+            f'<path d="{d}" fill="none" stroke="{STONE_EDGE}" stroke-width="0.9" filter="url(#ink)"/>')
+
+
+def body_section(sp, unit, L, fossil=False):
+    """The body on its side, with notes on its eye, fat store and mass and a scale bar in world
+    units beneath; for a fossil, pressed into a slab of stone."""
+    W, cx = L["W"], L["W"] / 2
+    s = [heading(L["sec2"], "BODY" if not fossil else "BODY, AS FOSSILISED", W)]
     r, cy, bar = unit * np.cbrt(sp["mass"]), L["cy"], L["bar"]
-    body, a = fish_side(cx - 0.475 * r, cy, r, species_wash(sp["rank"]))   # centred on the card, nose to tail tip
+    body, a = fish_side(cx - 0.475 * r, cy, r, species_wash(sp["rank"]) if not fossil else PAPER)
+    if fossil:
+        s.append(slab(a["nose"] - 6, cy - 1.3 * r, a["tip"] + 4, cy + 0.95 * r))
+        body = f'<g filter="url(#petrify)" opacity="0.9">{body}</g>'
     s.append(body)
     ppu = unit / sp["agent_radius"]
     n = int(np.ceil((a["tip"] - a["nose"]) / ppu))
@@ -669,6 +714,74 @@ def card(sp, unit, L):
     ])
     for nt in notes:
         s.append(note(*nt))
+    return s
+
+
+# ---------------------------------------------------------------- a fossil: the largest line that died out
+NEURONS, CAP, EYE = (LINEAGE.index(k) for k in ("neurons", "cap", "eye"))
+
+
+def describe_fossil(eco, row, letter, like):
+    """The largest extinct line, from what the birth log keeps of its members' bodies: a member
+    alive at its peak, the one nearest the median in hidden neurons, fat store and eye. `like` is
+    a living species card from the same run, for the habitat and the page layout."""
+    lin, cfg = eco.lineage(), eco.cfg
+    m = row["members"]
+    pt = row["peak_tick"]
+    at_peak = m[(lin[m, TICK] <= pt) & ((lin[m, DIED] > pt) | (lin[m, DIED] < 0))]
+    m = at_peak if at_peak.size else m
+    traits = np.stack([lin[m, NEURONS], lin[m, CAP], lin[m, EYE] / 1000.0], 1).astype(float)
+    z = (traits - np.median(traits, 0)) / (traits.std(0) + 1e-9)
+    neurons, cap, eye = traits[int(np.abs(z).sum(1).argmin())]
+    b = cfg.body
+    standard = b.lean_mass + b.fat_mass * cfg.world.max_energy + b.neuron_mass * cfg.brain.init_hidden
+    mass = max((b.lean_mass + b.fat_mass * cap + b.neuron_mass * neurons) / standard, 1e-3)
+    h, v, _, sight = eco.senses.optics(np.array([eye]))
+    sp = {k: like[k] for k in ("run", "rows", "changed", "agent_radius", "rv", "rh", "chans", "proprio")}
+    sp.update(rank=0, letter=letter, mass=float(mass), cap=float(cap), neurons=int(neurons),
+              eye=round(float(np.clip(eye, *eye_limits(cfg.senses))), 2),
+              eye_deg=[round(float(np.rad2deg(2 * h[0]))), round(float(np.rad2deg(2 * v[0])))],
+              sight=round(float(sight[0]), 1), y0=row["y0"], y1=row["y1"], peak=row["peak"],
+              peak_tick=row["peak_tick"], births=row["births"],
+              plankton_only=not cfg.predation.enabled)
+    return sp
+
+
+def fossil_card(sp, unit, L):
+    """A line that died out, drawn like a fossil: its body in stone; its brain, which leaves no
+    trace in the birth log, only counted."""
+    W, H = L["W"], L["H"]
+    cx = W / 2
+    s = sheet(W, H)
+    s.append(habitat_panel(sp, PAD, PAD))
+
+    x, y = PAD + PANEL_W + 18, PAD + 4
+    title = f"Line {sp['letter']}"
+    s.append(text(x, y + 30, title, 30, INK, "start", SERIF, "italic"))
+    s.append(text(x + est(title, 30, 0.47) + 10, y + 30, "extinct herbivore" if sp["plankton_only"] else "extinct",
+                  20, STONE_EDGE, "start", SERIF, "italic"))
+    s.append(f'<line x1="{x:.1f}" y1="{y + 48:.1f}" x2="{x + 210:.1f}" y2="{y + 48:.1f}" stroke="{INK}" '
+             f'stroke-width="0.7"/>')
+    s.append(facts([("appeared", f"tick {sp['y0']:,}"),
+                    ("peak", f"{sp['peak']} alive, tick {sp['peak_tick']:,}"),
+                    ("gone by", f"tick {sp['y1']:,}"),
+                    ("births", f"{sp['births']:,}"),
+                    ("specimen", "a member at its peak")], x, y + 78))
+
+    # the nervous system: nothing of it survives
+    s.append(heading(L["sec1"], "NERVOUS SYSTEM", W))
+    top, bot = L["y0"] - 14, L["key"] + 30
+    s.append(f'<rect x="{PAD + 30:.1f}" y="{top:.1f}" width="{W - 2 * PAD - 60:.1f}" height="{bot - top:.1f}" '
+             f'rx="10" fill="none" stroke="{RULE}" stroke-width="1" stroke-dasharray="5 5"/>')
+    n = sp["neurons"]
+    count = "no hidden neurons" if n == 0 else "1 hidden neuron" if n == 1 else f"{n} hidden neurons"
+    mid = (top + bot) / 2
+    s.append(text(cx, mid - 6, "brains don't fossilise", 24, FADED, "middle", HAND, "italic"))
+    s.append(text(cx, mid + 20, f"{count}; how they were wired is lost", 14.5, FADED, "middle", HAND, "italic"))
+    s.append(text(cx, mid + 40, "the birth log keeps each swimmer's body, not its connections", 11, FADED,
+                  "middle", SERIF, "italic"))
+
+    s += body_section(sp, unit, L, fossil=True)
     s.append("</g></svg>")
     return "\n".join(s)
 
@@ -942,7 +1055,7 @@ def main():
                    help="drawing scale: body radius in px of a mass-1 swimmer. Keep it the same across "
                         "batches and every card is comparable")
     a = p.parse_args()
-    specs, trees = [], []
+    specs, trees, fossils = [], [], []
     for path in a.runs:
         eco = Ecosystem.load(path)
         eco._update_mass()
@@ -962,6 +1075,10 @@ def main():
                           for m in members}
             t = family_tree(eco.lineage(), eco.uid[np.flatnonzero(eco.world.alive)], eco.world.tick, species_of)
             rows, changed = habitat(saved, tick, run)
+            extinct = [r for r in (t["bands"] or {"rows": []})["rows"] if r["kind"] == "extinct"]
+            if extinct and specs:
+                i = max(range(len(extinct)), key=lambda i: extinct[i]["peak"])
+                fossils.append(describe_fossil(eco, extinct[i], "ABCDEFGHJK"[i], specs[-1]))
             preds = saved.get("predation", {}).get("enabled", False)
             trees.append((run, t, dict(rows=rows, changed=changed, now=eco.world.tick,
                                        title="Open feeding" if preds else "Plankton only",
@@ -973,11 +1090,15 @@ def main():
         raise SystemExit("no living swimmers in those runs")
     out = Path(a.out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    L = card_size(specs, a.unit)
+    L = card_size(specs + fossils, a.unit)
     for sp in specs:
         f = out / f"{sp['run']}-{sp['rank']}.svg"
         f.write_text(card(sp, a.unit, L))
         print(f"{f}  {sp['count']}/{sp['pop']} living  mass {sp['mass']:.2f}  {sp['neurons']} neurons")
+    for sp in fossils:
+        f = out / f"{sp['run']}-fossil.svg"
+        f.write_text(fossil_card(sp, a.unit, L))
+        print(f"{f}  line {sp['letter']}: peak {sp['peak']} alive, mass {sp['mass']:.2f}")
     for run, t, info in trees:
         f = out / f"{run}-lineages.svg"
         f.write_text(tree_page(t, info, L))

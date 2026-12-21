@@ -36,7 +36,7 @@ def family_tree(lineage, alive_uids, now, species_of=None, max_dead=8, samples=2
                 or None if they descend from more than one founder
         bands   the population view, or None if deaths weren't recorded: dict(ticks, rows) where
                 rows is a list of dict(kind, species, counts, ...) in stacking order; kind is
-                "stock", "species", "extinct" (with y0, y1, peak, peak_tick, and anchor: the tree node
+                "stock", "species", "extinct" (with y0, y1, peak, peak_tick, members (uids), and anchor: the tree node
                 whose branch it split from, None for a newcomer's line) or "lost": newcomers whose
                 whole line died out (lines = how many)
     """
@@ -177,10 +177,11 @@ def population(lin, on, alive, key, nodes, now, max_dead, samples):
 
     rows = []
     for (kind, sp), c in names.items():
-        row = dict(kind=kind, species=sp, counts=counts(np.flatnonzero(band == c)))
+        members = np.flatnonzero(band == c)
+        row = dict(kind=kind, species=sp, counts=counts(members))
         if kind == "extinct":
             i = int(row["counts"].argmax())
-            row.update(y0=int(tick[sp]), y1=int(end[sp]), births=int(size[sp]),
+            row.update(y0=int(tick[sp]), y1=int(end[sp]), births=int(size[sp]), members=members,
                        peak=int(row["counts"][i]), peak_tick=int(ts[i]),
                        anchor=int(below[parent[sp]]) if parent[sp] >= 0 else None)
         rows.append(row)
