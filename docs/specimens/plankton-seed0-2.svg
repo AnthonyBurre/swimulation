@@ -20,6 +20,17 @@
     <stop offset="60%" stop-color="#3f2c1b" stop-opacity="0"/>
     <stop offset="100%" stop-color="#3f2c1b" stop-opacity="0.22"/>
   </radialGradient>
+  <filter id="petrify" x="-10%" y="-10%" width="120%" height="120%">
+    <feColorMatrix type="saturate" values="0"/>
+    <feComponentTransfer><feFuncR type="linear" slope="0.55" intercept="0.30"/>
+      <feFuncG type="linear" slope="0.55" intercept="0.28"/><feFuncB type="linear" slope="0.55" intercept="0.24"/>
+    </feComponentTransfer>
+  </filter>
+  <filter id="grain" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.6" numOctaves="2" seed="5"/>
+    <feColorMatrix values="0 0 0 0 0.35  0 0 0 0 0.32  0 0 0 0 0.27  0 0 0 0.35 0"/>
+    <feComposite in2="SourceGraphic" operator="in"/>
+  </filter>
   <pattern id="scales" width="7" height="6" patternUnits="userSpaceOnUse">
     <path d="M0,6 a3.5,3.5 0 0,1 7,0" fill="none" stroke="#3f2c1b" stroke-opacity="0.28" stroke-width="0.6"/>
   </pattern>
@@ -46,9 +57,9 @@
 <text x="50.0" y="40.0" font-family="'American Typewriter','Courier Prime','Courier New',Courier,monospace" font-size="12" fill="#3f2c1b" text-anchor="start" font-style="normal" letter-spacing="2" font-weight="bold">HABITAT &amp; RUN</text>
 <line x1="28" y1="49" x2="294" y2="49" stroke="#3f2c1b" stroke-width="0.6" stroke-dasharray="3 1.5"/>
 <text x="30.0" y="68.0" font-family="'American Typewriter','Courier Prime','Courier New',Courier,monospace" font-size="9" fill="#7f6547" text-anchor="start" font-style="normal" letter-spacing="1">RUN</text>
-<text x="108.0" y="68.0" font-family="'American Typewriter','Courier Prime','Courier New',Courier,monospace" font-size="10.5" fill="#3f2c1b" text-anchor="start" font-style="normal" >off-seed1</text>
+<text x="108.0" y="68.0" font-family="'American Typewriter','Courier Prime','Courier New',Courier,monospace" font-size="10.5" fill="#3f2c1b" text-anchor="start" font-style="normal" >plankton-seed0</text>
 <text x="30.0" y="83.0" font-family="'American Typewriter','Courier Prime','Courier New',Courier,monospace" font-size="9" fill="#7f6547" text-anchor="start" font-style="normal" letter-spacing="1">SEED</text>
-<text x="108.0" y="83.0" font-family="'American Typewriter','Courier Prime','Courier New',Courier,monospace" font-size="10.5" fill="#3f2c1b" text-anchor="start" font-style="normal" >1 · world layout 0</text>
+<text x="108.0" y="83.0" font-family="'American Typewriter','Courier Prime','Courier New',Courier,monospace" font-size="10.5" fill="#3f2c1b" text-anchor="start" font-style="normal" >0 · world layout 0</text>
 <text x="30.0" y="98.0" font-family="'American Typewriter','Courier Prime','Courier New',Courier,monospace" font-size="9" fill="#7f6547" text-anchor="start" font-style="normal" letter-spacing="1">LENGTH</text>
 <text x="108.0" y="98.0" font-family="'American Typewriter','Courier Prime','Courier New',Courier,monospace" font-size="10.5" fill="#3f2c1b" text-anchor="start" font-style="normal" >150,000 ticks</text>
 <text x="30.0" y="113.0" font-family="'American Typewriter','Courier Prime','Courier New',Courier,monospace" font-size="9" fill="#7f6547" text-anchor="start" font-style="normal" letter-spacing="1">WORLD</text>
@@ -59,8 +70,8 @@
 <text x="108.0" y="143.0" font-family="'American Typewriter','Courier Prime','Courier New',Courier,monospace" font-size="10.5" fill="#3f2c1b" text-anchor="start" font-style="normal" >400 plankton, 80 energy each</text>
 <text x="30.0" y="158.0" font-family="'American Typewriter','Courier Prime','Courier New',Courier,monospace" font-size="9" fill="#7f6547" text-anchor="start" font-style="normal" letter-spacing="1">REGROWTH</text>
 <text x="108.0" y="158.0" font-family="'American Typewriter','Courier Prime','Courier New',Courier,monospace" font-size="10.5" fill="#3f2c1b" text-anchor="start" font-style="normal" >0.6%/tick, 6 blooms</text>
-<text x="30.0" y="173.0" font-family="'American Typewriter','Courier Prime','Courier New',Courier,monospace" font-size="9" fill="#7f6547" text-anchor="start" font-style="normal" letter-spacing="1">PREDATION</text>
-<text x="108.0" y="173.0" font-family="'American Typewriter','Courier Prime','Courier New',Courier,monospace" font-size="10.5" fill="#3f2c1b" text-anchor="start" font-style="normal" >off</text>
+<text x="30.0" y="173.0" font-family="'American Typewriter','Courier Prime','Courier New',Courier,monospace" font-size="9" fill="#7f6547" text-anchor="start" font-style="normal" letter-spacing="1">FEEDING</text>
+<text x="108.0" y="173.0" font-family="'American Typewriter','Courier Prime','Courier New',Courier,monospace" font-size="10.5" fill="#3f2c1b" text-anchor="start" font-style="normal" >plankton only</text>
 <text x="30.0" y="188.0" font-family="'American Typewriter','Courier Prime','Courier New',Courier,monospace" font-size="9" fill="#7f6547" text-anchor="start" font-style="normal" letter-spacing="1">BRAIN COST</text>
 <text x="108.0" y="188.0" font-family="'American Typewriter','Courier Prime','Courier New',Courier,monospace" font-size="10.5" fill="#3f2c1b" text-anchor="start" font-style="normal" >0.01/neuron/tick</text>
 <text x="30.0" y="203.0" font-family="'American Typewriter','Courier Prime','Courier New',Courier,monospace" font-size="9" fill="#7f6547" text-anchor="start" font-style="normal" letter-spacing="1">LEARNING</text>
@@ -69,122 +80,137 @@
 <text x="108.0" y="218.0" font-family="'American Typewriter','Courier Prime','Courier New',Courier,monospace" font-size="10.5" fill="#3f2c1b" text-anchor="start" font-style="normal" >none, all defaults</text>
 <text x="30.0" y="267.0" font-family="'American Typewriter','Courier Prime','Courier New',Courier,monospace" font-size="9" fill="#7f6547" text-anchor="start" font-style="normal" >* not the default setting</text>
 </g>
-<text x="322.0" y="52.0" font-family="Georgia,'Times New Roman',serif" font-size="30" fill="#3f2c1b" text-anchor="start" font-style="italic" >Species 1</text>
-<rect x="322.0" y="66.0" width="115.8" height="8" fill="#d29581" filter="url(#watercolour)"/>
+<text x="322.0" y="52.0" font-family="Georgia,'Times New Roman',serif" font-size="30" fill="#3f2c1b" text-anchor="start" font-style="italic" >Species 2</text>
+<text x="458.9" y="52.0" font-family="Georgia,'Times New Roman',serif" font-size="20" fill="#3f6f73" text-anchor="start" font-style="italic" >herbivore</text>
+<rect x="322.0" y="66.0" width="49.0" height="8" fill="#74989b" filter="url(#watercolour)"/>
 <rect x="322.0" y="66.0" width="210" height="8" fill="none" stroke="#3f2c1b" stroke-width="0.7"/>
 <text x="322.0" y="100.0" font-family="Georgia,'Times New Roman',serif" font-size="8.5" fill="#7f6547" text-anchor="start" font-style="normal" letter-spacing="0.6">ALIVE</text>
-<text x="428.0" y="100.0" font-family="Georgia,'Times New Roman',serif" font-size="12.5" fill="#3f2c1b" text-anchor="start" font-style="italic" >364 of 660 · 55%</text>
+<text x="428.0" y="100.0" font-family="Georgia,'Times New Roman',serif" font-size="12.5" fill="#3f2c1b" text-anchor="start" font-style="italic" >154 of 660 · 23%</text>
 <text x="322.0" y="119.0" font-family="Georgia,'Times New Roman',serif" font-size="8.5" fill="#7f6547" text-anchor="start" font-style="normal" letter-spacing="0.6">RANK</text>
-<text x="428.0" y="119.0" font-family="Georgia,'Times New Roman',serif" font-size="12.5" fill="#3f2c1b" text-anchor="start" font-style="italic" >1 of 6 species</text>
+<text x="428.0" y="119.0" font-family="Georgia,'Times New Roman',serif" font-size="12.5" fill="#3f2c1b" text-anchor="start" font-style="italic" >2 of 6 species</text>
 <text x="322.0" y="138.0" font-family="Georgia,'Times New Roman',serif" font-size="8.5" fill="#7f6547" text-anchor="start" font-style="normal" letter-spacing="0.6">GENERATION</text>
-<text x="428.0" y="138.0" font-family="Georgia,'Times New Roman',serif" font-size="12.5" fill="#3f2c1b" text-anchor="start" font-style="italic" >131 (median)</text>
-<text x="322.0" y="157.0" font-family="Georgia,'Times New Roman',serif" font-size="8.5" fill="#7f6547" text-anchor="start" font-style="normal" letter-spacing="0.6">SPECIMEN</text>
-<text x="428.0" y="157.0" font-family="Georgia,'Times New Roman',serif" font-size="12.5" fill="#3f2c1b" text-anchor="start" font-style="italic" >its typical member</text>
+<text x="428.0" y="138.0" font-family="Georgia,'Times New Roman',serif" font-size="12.5" fill="#3f2c1b" text-anchor="start" font-style="italic" >142 (median)</text>
+<text x="322.0" y="157.0" font-family="Georgia,'Times New Roman',serif" font-size="8.5" fill="#7f6547" text-anchor="start" font-style="normal" letter-spacing="0.6">DIET</text>
+<text x="428.0" y="157.0" font-family="Georgia,'Times New Roman',serif" font-size="12.5" fill="#3f2c1b" text-anchor="start" font-style="italic" >plankton only</text>
+<text x="322.0" y="176.0" font-family="Georgia,'Times New Roman',serif" font-size="8.5" fill="#7f6547" text-anchor="start" font-style="normal" letter-spacing="0.6">SPECIMEN</text>
+<text x="428.0" y="176.0" font-family="Georgia,'Times New Roman',serif" font-size="12.5" fill="#3f2c1b" text-anchor="start" font-style="italic" >its typical member</text>
 <path d="M18,307.5 H203.4 M362.6,307.5 H547.9980330509507" stroke="#3f2c1b" stroke-opacity="0.55" stroke-width="0.7"/><text x="283.0" y="311.0" font-family="Georgia,'Times New Roman',serif" font-size="10.5" fill="#7f6547" text-anchor="middle" font-style="normal" letter-spacing="3">NERVOUS SYSTEM</text>
 <g filter="url(#ink)" fill="none">
-<path d="M180.0,403.5 C180.0,485.2 163.0,485.2 163.0,567.0" stroke="#8e3b1c" stroke-opacity="0.22" stroke-width="0.41"/>
-<path d="M250.0,403.5 C250.0,485.2 403.0,485.2 403.0,567.0" stroke="#33507a" stroke-opacity="0.23" stroke-width="0.43"/>
-<path d="M280.0,403.5 C280.0,485.2 403.0,485.2 403.0,567.0" stroke="#8e3b1c" stroke-opacity="0.23" stroke-width="0.44"/>
-<path d="M260.0,403.5 C260.0,485.2 403.0,485.2 403.0,567.0" stroke="#33507a" stroke-opacity="0.24" stroke-width="0.45"/>
-<path d="M280.0,403.5 C280.0,485.2 163.0,485.2 163.0,567.0" stroke="#8e3b1c" stroke-opacity="0.24" stroke-width="0.46"/>
-<path d="M250.0,403.5 C250.0,485.2 163.0,485.2 163.0,567.0" stroke="#8e3b1c" stroke-opacity="0.24" stroke-width="0.46"/>
-<path d="M180.0,403.5 C180.0,485.2 163.0,485.2 163.0,567.0" stroke="#33507a" stroke-opacity="0.27" stroke-width="0.53"/>
-<path d="M335.0,402.5 C335.0,484.8 403.0,484.8 403.0,567.0" stroke="#33507a" stroke-opacity="0.28" stroke-width="0.56"/>
-<path d="M140.0,403.5 C140.0,485.2 403.0,485.2 403.0,567.0" stroke="#8e3b1c" stroke-opacity="0.29" stroke-width="0.58"/>
-<path d="M250.0,403.5 C250.0,485.2 403.0,485.2 403.0,567.0" stroke="#8e3b1c" stroke-opacity="0.30" stroke-width="0.59"/>
-<path d="M359.0,402.5 C359.0,484.8 403.0,484.8 403.0,567.0" stroke="#33507a" stroke-opacity="0.32" stroke-width="0.64"/>
-<path d="M280.0,403.5 C280.0,485.2 403.0,485.2 403.0,567.0" stroke="#33507a" stroke-opacity="0.32" stroke-width="0.65"/>
-<path d="M407.0,402.5 C407.0,484.8 283.0,484.8 283.0,567.0" stroke="#8e3b1c" stroke-opacity="0.33" stroke-width="0.66"/>
-<path d="M290.0,403.5 C290.0,485.2 403.0,485.2 403.0,567.0" stroke="#8e3b1c" stroke-opacity="0.33" stroke-width="0.67"/>
-<path d="M190.0,403.5 C190.0,485.2 403.0,485.2 403.0,567.0" stroke="#33507a" stroke-opacity="0.33" stroke-width="0.69"/>
-<path d="M260.0,403.5 C260.0,485.2 163.0,485.2 163.0,567.0" stroke="#33507a" stroke-opacity="0.34" stroke-width="0.70"/>
-<path d="M160.0,403.5 C160.0,485.2 403.0,485.2 403.0,567.0" stroke="#33507a" stroke-opacity="0.34" stroke-width="0.71"/>
-<path d="M190.0,403.5 C190.0,485.2 283.0,485.2 283.0,567.0" stroke="#8e3b1c" stroke-opacity="0.38" stroke-width="0.79"/>
-<path d="M180.0,403.5 C180.0,485.2 403.0,485.2 403.0,567.0" stroke="#8e3b1c" stroke-opacity="0.38" stroke-width="0.79"/>
-<path d="M260.0,403.5 C260.0,485.2 283.0,485.2 283.0,567.0" stroke="#8e3b1c" stroke-opacity="0.38" stroke-width="0.80"/>
-<path d="M250.0,403.5 C250.0,485.2 283.0,485.2 283.0,567.0" stroke="#8e3b1c" stroke-opacity="0.40" stroke-width="0.84"/>
-<path d="M170.0,403.5 C170.0,485.2 163.0,485.2 163.0,567.0" stroke="#8e3b1c" stroke-opacity="0.41" stroke-width="0.87"/>
-<path d="M270.0,403.5 C270.0,485.2 283.0,485.2 283.0,567.0" stroke="#8e3b1c" stroke-opacity="0.43" stroke-width="0.91"/>
-<path d="M170.0,403.5 C170.0,485.2 163.0,485.2 163.0,567.0" stroke="#8e3b1c" stroke-opacity="0.43" stroke-width="0.94"/>
-<path d="M240.0,403.5 C240.0,485.2 163.0,485.2 163.0,567.0" stroke="#33507a" stroke-opacity="0.47" stroke-width="1.02"/>
-<path d="M190.0,403.5 C190.0,485.2 283.0,485.2 283.0,567.0" stroke="#8e3b1c" stroke-opacity="0.48" stroke-width="1.04"/>
-<path d="M140.0,403.5 C140.0,485.2 403.0,485.2 403.0,567.0" stroke="#8e3b1c" stroke-opacity="0.48" stroke-width="1.04"/>
-<path d="M170.0,403.5 C170.0,485.2 403.0,485.2 403.0,567.0" stroke="#8e3b1c" stroke-opacity="0.48" stroke-width="1.04"/>
-<path d="M180.0,403.5 C180.0,485.2 403.0,485.2 403.0,567.0" stroke="#33507a" stroke-opacity="0.49" stroke-width="1.07"/>
-<path d="M407.0,402.5 C407.0,484.8 163.0,484.8 163.0,567.0" stroke="#8e3b1c" stroke-opacity="0.52" stroke-width="1.16"/>
-<path d="M270.0,403.5 C270.0,485.2 283.0,485.2 283.0,567.0" stroke="#33507a" stroke-opacity="0.53" stroke-width="1.18"/>
-<path d="M150.0,403.5 C150.0,485.2 403.0,485.2 403.0,567.0" stroke="#33507a" stroke-opacity="0.55" stroke-width="1.22"/>
-<path d="M300.0,403.5 C300.0,485.2 403.0,485.2 403.0,567.0" stroke="#33507a" stroke-opacity="0.56" stroke-width="1.24"/>
-<path d="M290.0,403.5 C290.0,485.2 403.0,485.2 403.0,567.0" stroke="#8e3b1c" stroke-opacity="0.62" stroke-width="1.41"/>
-<path d="M290.0,403.5 C290.0,485.2 283.0,485.2 283.0,567.0" stroke="#33507a" stroke-opacity="0.62" stroke-width="1.41"/>
-<path d="M160.0,403.5 C160.0,485.2 283.0,485.2 283.0,567.0" stroke="#33507a" stroke-opacity="0.65" stroke-width="1.47"/>
-<path d="M260.0,403.5 C260.0,485.2 403.0,485.2 403.0,567.0" stroke="#33507a" stroke-opacity="0.66" stroke-width="1.49"/>
-<path d="M431.0,402.5 C431.0,484.8 163.0,484.8 163.0,567.0" stroke="#8e3b1c" stroke-opacity="0.71" stroke-width="1.62"/>
-<path d="M280.0,403.5 C280.0,485.2 163.0,485.2 163.0,567.0" stroke="#33507a" stroke-opacity="0.75" stroke-width="1.73"/>
-<path d="M300.0,403.5 C300.0,485.2 283.0,485.2 283.0,567.0" stroke="#33507a" stroke-opacity="0.80" stroke-width="1.85"/>
+<path d="M290.0,403.5 C290.0,485.2 403.0,485.2 403.0,567.0" stroke="#8e3b1c" stroke-opacity="0.22" stroke-width="0.41"/>
+<path d="M300.0,403.5 C300.0,485.2 283.0,485.2 283.0,567.0" stroke="#8e3b1c" stroke-opacity="0.23" stroke-width="0.43"/>
+<path d="M290.0,403.5 C290.0,485.2 403.0,485.2 403.0,567.0" stroke="#33507a" stroke-opacity="0.23" stroke-width="0.43"/>
+<path d="M270.0,403.5 C270.0,485.2 163.0,485.2 163.0,567.0" stroke="#8e3b1c" stroke-opacity="0.23" stroke-width="0.43"/>
+<path d="M250.0,403.5 C250.0,485.2 283.0,485.2 283.0,567.0" stroke="#33507a" stroke-opacity="0.23" stroke-width="0.44"/>
+<path d="M200.0,403.5 C200.0,485.2 403.0,485.2 403.0,567.0" stroke="#8e3b1c" stroke-opacity="0.23" stroke-width="0.44"/>
+<path d="M250.0,403.5 C250.0,485.2 163.0,485.2 163.0,567.0" stroke="#33507a" stroke-opacity="0.24" stroke-width="0.44"/>
+<path d="M200.0,403.5 C200.0,485.2 163.0,485.2 163.0,567.0" stroke="#8e3b1c" stroke-opacity="0.25" stroke-width="0.47"/>
+<path d="M250.0,403.5 C250.0,485.2 163.0,485.2 163.0,567.0" stroke="#33507a" stroke-opacity="0.25" stroke-width="0.48"/>
+<path d="M280.0,403.5 C280.0,485.2 163.0,485.2 163.0,567.0" stroke="#8e3b1c" stroke-opacity="0.26" stroke-width="0.49"/>
+<path d="M140.0,403.5 C140.0,485.2 403.0,485.2 403.0,567.0" stroke="#33507a" stroke-opacity="0.26" stroke-width="0.49"/>
+<path d="M170.0,403.5 C170.0,485.2 283.0,485.2 283.0,567.0" stroke="#8e3b1c" stroke-opacity="0.26" stroke-width="0.50"/>
+<path d="M150.0,403.5 C150.0,485.2 403.0,485.2 403.0,567.0" stroke="#33507a" stroke-opacity="0.26" stroke-width="0.51"/>
+<path d="M290.0,403.5 C290.0,485.2 163.0,485.2 163.0,567.0" stroke="#33507a" stroke-opacity="0.27" stroke-width="0.53"/>
+<path d="M280.0,403.5 C280.0,485.2 163.0,485.2 163.0,567.0" stroke="#8e3b1c" stroke-opacity="0.28" stroke-width="0.55"/>
+<path d="M280.0,403.5 C280.0,485.2 163.0,485.2 163.0,567.0" stroke="#8e3b1c" stroke-opacity="0.28" stroke-width="0.55"/>
+<path d="M160.0,403.5 C160.0,485.2 163.0,485.2 163.0,567.0" stroke="#8e3b1c" stroke-opacity="0.29" stroke-width="0.57"/>
+<path d="M240.0,403.5 C240.0,485.2 163.0,485.2 163.0,567.0" stroke="#8e3b1c" stroke-opacity="0.29" stroke-width="0.58"/>
+<path d="M180.0,403.5 C180.0,485.2 163.0,485.2 163.0,567.0" stroke="#8e3b1c" stroke-opacity="0.30" stroke-width="0.59"/>
+<path d="M180.0,403.5 C180.0,485.2 403.0,485.2 403.0,567.0" stroke="#8e3b1c" stroke-opacity="0.30" stroke-width="0.59"/>
+<path d="M280.0,403.5 C280.0,485.2 283.0,485.2 283.0,567.0" stroke="#8e3b1c" stroke-opacity="0.32" stroke-width="0.64"/>
+<path d="M359.0,402.5 C359.0,484.8 403.0,484.8 403.0,567.0" stroke="#8e3b1c" stroke-opacity="0.32" stroke-width="0.65"/>
+<path d="M270.0,403.5 C270.0,485.2 403.0,485.2 403.0,567.0" stroke="#33507a" stroke-opacity="0.32" stroke-width="0.66"/>
+<path d="M170.0,403.5 C170.0,485.2 283.0,485.2 283.0,567.0" stroke="#8e3b1c" stroke-opacity="0.32" stroke-width="0.66"/>
+<path d="M190.0,403.5 C190.0,485.2 163.0,485.2 163.0,567.0" stroke="#8e3b1c" stroke-opacity="0.33" stroke-width="0.67"/>
+<path d="M431.0,402.5 C431.0,484.8 163.0,484.8 163.0,567.0" stroke="#33507a" stroke-opacity="0.33" stroke-width="0.68"/>
+<path d="M300.0,403.5 C300.0,485.2 283.0,485.2 283.0,567.0" stroke="#33507a" stroke-opacity="0.34" stroke-width="0.69"/>
+<path d="M200.0,403.5 C200.0,485.2 163.0,485.2 163.0,567.0" stroke="#33507a" stroke-opacity="0.34" stroke-width="0.71"/>
+<path d="M250.0,403.5 C250.0,485.2 403.0,485.2 403.0,567.0" stroke="#33507a" stroke-opacity="0.35" stroke-width="0.73"/>
+<path d="M260.0,403.5 C260.0,485.2 403.0,485.2 403.0,567.0" stroke="#33507a" stroke-opacity="0.38" stroke-width="0.81"/>
+<path d="M150.0,403.5 C150.0,485.2 163.0,485.2 163.0,567.0" stroke="#8e3b1c" stroke-opacity="0.38" stroke-width="0.81"/>
+<path d="M180.0,403.5 C180.0,485.2 163.0,485.2 163.0,567.0" stroke="#8e3b1c" stroke-opacity="0.39" stroke-width="0.83"/>
+<path d="M180.0,403.5 C180.0,485.2 283.0,485.2 283.0,567.0" stroke="#33507a" stroke-opacity="0.40" stroke-width="0.86"/>
+<path d="M190.0,403.5 C190.0,485.2 283.0,485.2 283.0,567.0" stroke="#8e3b1c" stroke-opacity="0.41" stroke-width="0.88"/>
+<path d="M240.0,403.5 C240.0,485.2 403.0,485.2 403.0,567.0" stroke="#8e3b1c" stroke-opacity="0.43" stroke-width="0.92"/>
+<path d="M170.0,403.5 C170.0,485.2 163.0,485.2 163.0,567.0" stroke="#8e3b1c" stroke-opacity="0.43" stroke-width="0.92"/>
+<path d="M180.0,403.5 C180.0,485.2 283.0,485.2 283.0,567.0" stroke="#8e3b1c" stroke-opacity="0.44" stroke-width="0.96"/>
+<path d="M160.0,403.5 C160.0,485.2 403.0,485.2 403.0,567.0" stroke="#8e3b1c" stroke-opacity="0.45" stroke-width="0.97"/>
+<path d="M260.0,403.5 C260.0,485.2 403.0,485.2 403.0,567.0" stroke="#33507a" stroke-opacity="0.46" stroke-width="1.00"/>
+<path d="M200.0,403.5 C200.0,485.2 163.0,485.2 163.0,567.0" stroke="#8e3b1c" stroke-opacity="0.48" stroke-width="1.05"/>
+<path d="M260.0,403.5 C260.0,485.2 163.0,485.2 163.0,567.0" stroke="#8e3b1c" stroke-opacity="0.49" stroke-width="1.08"/>
+<path d="M270.0,403.5 C270.0,485.2 163.0,485.2 163.0,567.0" stroke="#33507a" stroke-opacity="0.54" stroke-width="1.19"/>
+<path d="M260.0,403.5 C260.0,485.2 283.0,485.2 283.0,567.0" stroke="#8e3b1c" stroke-opacity="0.55" stroke-width="1.22"/>
+<path d="M407.0,402.5 C407.0,484.8 403.0,484.8 403.0,567.0" stroke="#33507a" stroke-opacity="0.55" stroke-width="1.23"/>
+<path d="M270.0,403.5 C270.0,485.2 163.0,485.2 163.0,567.0" stroke="#33507a" stroke-opacity="0.56" stroke-width="1.24"/>
+<path d="M190.0,403.5 C190.0,485.2 163.0,485.2 163.0,567.0" stroke="#8e3b1c" stroke-opacity="0.62" stroke-width="1.41"/>
+<path d="M260.0,403.5 C260.0,485.2 403.0,485.2 403.0,567.0" stroke="#8e3b1c" stroke-opacity="0.64" stroke-width="1.45"/>
+<path d="M280.0,403.5 C280.0,485.2 283.0,485.2 283.0,567.0" stroke="#33507a" stroke-opacity="0.66" stroke-width="1.50"/>
+<path d="M280.0,403.5 C280.0,485.2 403.0,485.2 403.0,567.0" stroke="#8e3b1c" stroke-opacity="0.68" stroke-width="1.56"/>
+<path d="M260.0,403.5 C260.0,485.2 283.0,485.2 283.0,567.0" stroke="#8e3b1c" stroke-opacity="0.74" stroke-width="1.70"/>
+<path d="M290.0,403.5 C290.0,485.2 163.0,485.2 163.0,567.0" stroke="#33507a" stroke-opacity="0.78" stroke-width="1.79"/>
+<path d="M290.0,403.5 C290.0,485.2 283.0,485.2 283.0,567.0" stroke="#33507a" stroke-opacity="0.80" stroke-width="1.85"/>
 </g>
 <rect x="134.5" y="372.5" width="71.0" height="31.0" fill="#efe3c4" stroke="#3f2c1b" stroke-width="0.6"/>
-<rect x="135.5" y="393.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.43"/>
+<rect x="135.5" y="393.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.06"/>
 <rect x="145.5" y="393.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.06"/>
-<rect x="155.5" y="393.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.06"/>
-<rect x="165.5" y="393.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.37"/>
-<rect x="175.5" y="393.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.33"/>
-<rect x="185.5" y="393.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.30"/>
-<rect x="195.5" y="393.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.06"/>
-<rect x="135.5" y="383.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.06"/>
-<rect x="145.5" y="383.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.06"/>
-<rect x="155.5" y="383.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.25"/>
-<rect x="165.5" y="383.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.06"/>
-<rect x="175.5" y="383.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.16"/>
-<rect x="185.5" y="383.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.61"/>
-<rect x="195.5" y="383.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.06"/>
-<rect x="135.5" y="373.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.18"/>
-<rect x="145.5" y="373.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.53"/>
-<rect x="155.5" y="373.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.66"/>
-<rect x="165.5" y="373.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.71"/>
-<rect x="175.5" y="373.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.45"/>
-<rect x="185.5" y="373.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.06"/>
-<rect x="195.5" y="373.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.06"/>
+<rect x="155.5" y="393.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.24"/>
+<rect x="165.5" y="393.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.06"/>
+<rect x="175.5" y="393.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.06"/>
+<rect x="185.5" y="393.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.36"/>
+<rect x="195.5" y="393.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.16"/>
+<rect x="135.5" y="383.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.10"/>
+<rect x="145.5" y="383.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.11"/>
+<rect x="155.5" y="383.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.12"/>
+<rect x="165.5" y="383.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.31"/>
+<rect x="175.5" y="383.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.27"/>
+<rect x="185.5" y="383.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.15"/>
+<rect x="195.5" y="383.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.12"/>
+<rect x="135.5" y="373.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.06"/>
+<rect x="145.5" y="373.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.19"/>
+<rect x="155.5" y="373.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.06"/>
+<rect x="165.5" y="373.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.10"/>
+<rect x="175.5" y="373.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.44"/>
+<rect x="185.5" y="373.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.21"/>
+<rect x="195.5" y="373.5" width="9.0" height="9.0" fill="#4f7a86" fill-opacity="0.26"/>
 <text x="170.0" y="367.0" font-family="Georgia,'Times New Roman',serif" font-size="11.5" fill="#7f6547" text-anchor="middle" font-style="italic" >closeness</text>
 <rect x="234.5" y="372.5" width="71.0" height="31.0" fill="#efe3c4" stroke="#3f2c1b" stroke-width="0.6"/>
-<rect x="235.5" y="393.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.42"/>
-<rect x="245.5" y="393.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.32"/>
-<rect x="255.5" y="393.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.06"/>
-<rect x="265.5" y="393.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.36"/>
-<rect x="275.5" y="393.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.06"/>
-<rect x="285.5" y="393.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.63"/>
+<rect x="235.5" y="393.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.06"/>
+<rect x="245.5" y="393.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.08"/>
+<rect x="255.5" y="393.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.96"/>
+<rect x="265.5" y="393.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.30"/>
+<rect x="275.5" y="393.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.54"/>
+<rect x="285.5" y="393.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.08"/>
 <rect x="295.5" y="393.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.06"/>
 <rect x="235.5" y="383.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.06"/>
-<rect x="245.5" y="383.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.25"/>
-<rect x="255.5" y="383.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.54"/>
-<rect x="265.5" y="383.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.06"/>
-<rect x="275.5" y="383.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.16"/>
-<rect x="285.5" y="383.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.23"/>
-<rect x="295.5" y="383.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.86"/>
-<rect x="235.5" y="373.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.06"/>
-<rect x="245.5" y="373.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.10"/>
-<rect x="255.5" y="373.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.67"/>
-<rect x="265.5" y="373.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.50"/>
-<rect x="275.5" y="373.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.96"/>
-<rect x="285.5" y="373.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.63"/>
-<rect x="295.5" y="373.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.54"/>
+<rect x="245.5" y="383.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.20"/>
+<rect x="255.5" y="383.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.49"/>
+<rect x="265.5" y="383.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.08"/>
+<rect x="275.5" y="383.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.10"/>
+<rect x="285.5" y="383.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.89"/>
+<rect x="295.5" y="383.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.16"/>
+<rect x="235.5" y="373.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.28"/>
+<rect x="245.5" y="373.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.08"/>
+<rect x="255.5" y="373.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.19"/>
+<rect x="265.5" y="373.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.40"/>
+<rect x="275.5" y="373.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.44"/>
+<rect x="285.5" y="373.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.13"/>
+<rect x="295.5" y="373.5" width="9.0" height="9.0" fill="#9a7a3a" fill-opacity="0.08"/>
 <text x="270.0" y="367.0" font-family="Georgia,'Times New Roman',serif" font-size="11.5" fill="#7f6547" text-anchor="middle" font-style="italic" >size</text>
 <path d="M133.0,355.0 v-4 H307.0 v4" fill="none" stroke="#7f6547" stroke-width="0.7"/>
 <text x="220.0" y="346.0" font-family="Georgia,'Times New Roman',serif" font-size="12.5" fill="#3f2c1b" text-anchor="middle" font-style="italic"  stroke="#efe3c4" stroke-width="3.5" stroke-opacity="0.9" paint-order="stroke">eye</text>
 <circle cx="335.0" cy="398.0" r="4.6" fill="#efe3c4" stroke="#3f2c1b" stroke-width="0.6"/>
-<circle cx="335.0" cy="398.0" r="3.9" fill="#5f6670" fill-opacity="0.17"/>
+<circle cx="335.0" cy="398.0" r="3.9" fill="#5f6670" fill-opacity="0.06"/>
 <text transform="translate(337.0,390.0) rotate(-50)" font-family="Georgia,'Times New Roman',serif" font-size="10.5" font-style="italic" fill="#7f6547">energy</text>
 <circle cx="359.0" cy="398.0" r="4.6" fill="#efe3c4" stroke="#3f2c1b" stroke-width="0.6"/>
-<circle cx="359.0" cy="398.0" r="3.9" fill="#5f6670" fill-opacity="0.22"/>
+<circle cx="359.0" cy="398.0" r="3.9" fill="#5f6670" fill-opacity="0.15"/>
 <text transform="translate(361.0,390.0) rotate(-50)" font-family="Georgia,'Times New Roman',serif" font-size="10.5" font-style="italic" fill="#7f6547">speed</text>
 <circle cx="383.0" cy="398.0" r="4.6" fill="#efe3c4" stroke="#3f2c1b" stroke-width="0.6"/>
 <circle cx="383.0" cy="398.0" r="3.9" fill="#5f6670" fill-opacity="0.06"/>
 <text transform="translate(385.0,390.0) rotate(-50)" font-family="Georgia,'Times New Roman',serif" font-size="10.5" font-style="italic" fill="#7f6547">pitch</text>
 <circle cx="407.0" cy="398.0" r="4.6" fill="#efe3c4" stroke="#3f2c1b" stroke-width="0.6"/>
-<circle cx="407.0" cy="398.0" r="3.9" fill="#5f6670" fill-opacity="0.66"/>
+<circle cx="407.0" cy="398.0" r="3.9" fill="#5f6670" fill-opacity="0.31"/>
 <text transform="translate(409.0,390.0) rotate(-50)" font-family="Georgia,'Times New Roman',serif" font-size="10.5" font-style="italic" fill="#7f6547">altitude</text>
 <circle cx="431.0" cy="398.0" r="4.6" fill="#efe3c4" stroke="#3f2c1b" stroke-width="0.6"/>
-<circle cx="431.0" cy="398.0" r="3.9" fill="#5f6670" fill-opacity="0.74"/>
+<circle cx="431.0" cy="398.0" r="3.9" fill="#5f6670" fill-opacity="0.15"/>
 <text transform="translate(433.0,390.0) rotate(-50)" font-family="Georgia,'Times New Roman',serif" font-size="10.5" font-style="italic" fill="#7f6547">climb</text>
 <text x="283.0" y="489.0" font-family="'Apple Chancery','Segoe Print','URW Chancery L',Georgia,serif" font-size="14.5" fill="#3f2c1b" text-anchor="middle" font-style="italic"  stroke="#efe3c4" stroke-width="3.5" stroke-opacity="0.9" paint-order="stroke">zero hidden neurons</text>
 <rect x="158.5" y="562.5" width="9" height="9" fill="#3f2c1b"/>
@@ -193,7 +219,7 @@
 <text x="283.0" y="587.0" font-family="Georgia,'Times New Roman',serif" font-size="13.5" fill="#3f2c1b" text-anchor="middle" font-style="italic" >yaw</text>
 <rect x="398.5" y="562.5" width="9" height="9" fill="#3f2c1b"/>
 <text x="403.0" y="587.0" font-family="Georgia,'Times New Roman',serif" font-size="13.5" fill="#3f2c1b" text-anchor="middle" font-style="italic" >pitch</text>
-<text x="283.0" y="617.0" font-family="'Apple Chancery','Segoe Print','URW Chancery L',Georgia,serif" font-size="13.5" fill="#7f6547" text-anchor="middle" font-style="italic" >anti-Hebbian learning in life, rate -0.050 of ±0.05</text>
+<text x="283.0" y="617.0" font-family="'Apple Chancery','Segoe Print','URW Chancery L',Georgia,serif" font-size="13.5" fill="#7f6547" text-anchor="middle" font-style="italic" >anti-Hebbian learning in life, rate -0.042 of ±0.05</text>
 <rect x="38.0" y="643.0" width="490.0" height="61.0" rx="3" fill="none" stroke="#c9b48a" stroke-width="0.9"/>
 <rect x="266.7" y="637.0" width="32.5" height="12" fill="#efe3c4"/>
 <text x="283.0" y="646.5" font-family="Georgia,'Times New Roman',serif" font-size="9.5" fill="#7f6547" text-anchor="middle" font-style="normal" letter-spacing="2.5">KEY</text>
@@ -211,40 +237,40 @@
 <rect x="105.6" y="674.5" width="5.4" height="5.4" fill="#4f7a86" fill-opacity="0.45"/>
 <rect x="111.6" y="674.5" width="5.4" height="5.4" fill="#4f7a86" fill-opacity="0.9"/>
 <text x="122.6" y="681.0" font-family="Georgia,'Times New Roman',serif" font-size="11" fill="#7f6547" text-anchor="start" font-style="italic" >darker sense: more wired in</text>
-<text x="280.2" y="681.0" font-family="Georgia,'Times New Roman',serif" font-size="11" fill="#7f6547" text-anchor="start" font-style="italic" >strongest 40 of 40 connections drawn</text>
+<text x="280.2" y="681.0" font-family="Georgia,'Times New Roman',serif" font-size="11" fill="#7f6547" text-anchor="start" font-style="italic" >strongest 52 of 52 connections drawn</text>
 <text x="122.7" y="698.0" font-family="Georgia,'Times New Roman',serif" font-size="11" fill="#7f6547" text-anchor="start" font-style="italic" >grids drawn as the eye sees: left to right, top row looking up</text>
 <path d="M18,734.5 H251.7 M314.3,734.5 H547.9980330509507" stroke="#3f2c1b" stroke-opacity="0.55" stroke-width="0.7"/><text x="283.0" y="738.0" font-family="Georgia,'Times New Roman',serif" font-size="10.5" fill="#7f6547" text-anchor="middle" font-style="normal" letter-spacing="3">BODY</text>
-<g transform="translate(266.5,825.7) scale(-1,1)">
-<g filter="url(#watercolour)" opacity="0.85"><path d="M-53.7,0 L-91.9,-26.0 Q-79.7,0 -91.9,26.0 Z" fill="#d29581"/><path d="M-26.0,-21.5 Q-12.1,-46.8 13.9,-22.9 Z" fill="#d29581"/><ellipse rx="58.9" ry="26.0" fill="#d29581"/></g>
-<ellipse rx="58.9" ry="26.0" fill="url(#scales)"/>
-<g filter="url(#ink)" fill="none" stroke="#3f2c1b" stroke-width="1.1" stroke-linejoin="round"><path d="M-53.7,0 L-91.9,-26.0 Q-79.7,0 -91.9,26.0 Z"/><path d="M-26.0,-21.5 Q-12.1,-46.8 13.9,-22.9"/><ellipse rx="58.9" ry="26.0"/><path d="M19.1,-19.1 q6.9,19.1 0,38.1" stroke-width="0.8"/><path d="M12.1,8.7 q-17.3,12.1 -26.0,6.9" stroke-width="0.8"/><path d="M-69.3,-15.6 l8.7,15.6 l-8.7,15.6" stroke-width="0.5"/></g>
-<circle cx="36.4" cy="-5.2" r="3.8" fill="#3f2c1b"/>
+<g transform="translate(266.7,825.7) scale(-1,1)">
+<g filter="url(#watercolour)" opacity="0.85"><path d="M-53.3,0 L-91.1,-25.8 Q-79.0,0 -91.1,25.8 Z" fill="#74989b"/><path d="M-25.8,-21.3 Q-12.0,-46.4 13.7,-22.7 Z" fill="#74989b"/><ellipse rx="58.4" ry="25.8" fill="#74989b"/></g>
+<ellipse rx="58.4" ry="25.8" fill="url(#scales)"/>
+<g filter="url(#ink)" fill="none" stroke="#3f2c1b" stroke-width="1.1" stroke-linejoin="round"><path d="M-53.3,0 L-91.1,-25.8 Q-79.0,0 -91.1,25.8 Z"/><path d="M-25.8,-21.3 Q-12.0,-46.4 13.7,-22.7"/><ellipse rx="58.4" ry="25.8"/><path d="M18.9,-18.9 q6.9,18.9 0,37.8" stroke-width="0.8"/><path d="M12.0,8.6 q-17.2,12.0 -25.8,6.9" stroke-width="0.8"/><path d="M-68.7,-15.5 l8.6,15.5 l-8.6,15.5" stroke-width="0.5"/></g>
+<circle cx="36.1" cy="-5.2" r="3.8" fill="#3f2c1b"/>
 </g>
-<g stroke="#3f2c1b" stroke-width="0.8"><line x1="207.6" y1="913.2" x2="376.5" y2="913.2"/>
-<line x1="207.6" y1="913.2" x2="207.6" y2="907.2"/>
-<line x1="249.8" y1="913.2" x2="249.8" y2="907.2"/>
-<line x1="292.0" y1="913.2" x2="292.0" y2="907.2"/>
-<line x1="334.3" y1="913.2" x2="334.3" y2="907.2"/>
-<line x1="376.5" y1="913.2" x2="376.5" y2="907.2"/>
+<g stroke="#3f2c1b" stroke-width="0.8"><line x1="208.3" y1="913.2" x2="377.2" y2="913.2"/>
+<line x1="208.3" y1="913.2" x2="208.3" y2="907.2"/>
+<line x1="250.5" y1="913.2" x2="250.5" y2="907.2"/>
+<line x1="292.7" y1="913.2" x2="292.7" y2="907.2"/>
+<line x1="334.9" y1="913.2" x2="334.9" y2="907.2"/>
+<line x1="377.2" y1="913.2" x2="377.2" y2="907.2"/>
 </g>
-<text x="207.6" y="926.2" font-family="Georgia,'Times New Roman',serif" font-size="9.5" fill="#7f6547" text-anchor="middle" font-style="normal" >0</text>
-<text x="249.8" y="926.2" font-family="Georgia,'Times New Roman',serif" font-size="9.5" fill="#7f6547" text-anchor="middle" font-style="normal" >1</text>
-<text x="292.0" y="926.2" font-family="Georgia,'Times New Roman',serif" font-size="9.5" fill="#7f6547" text-anchor="middle" font-style="normal" >2</text>
-<text x="334.3" y="926.2" font-family="Georgia,'Times New Roman',serif" font-size="9.5" fill="#7f6547" text-anchor="middle" font-style="normal" >3</text>
-<text x="376.5" y="926.2" font-family="Georgia,'Times New Roman',serif" font-size="9.5" fill="#7f6547" text-anchor="middle" font-style="normal" >4</text>
-<text x="386.5" y="916.7" font-family="Georgia,'Times New Roman',serif" font-size="11" fill="#7f6547" text-anchor="start" font-style="italic" >world units</text>
-<text x="283.0" y="947.2" font-family="Georgia,'Times New Roman',serif" font-size="11" fill="#7f6547" text-anchor="middle" font-style="italic" >every card drawn to the same scale</text>
-<path d="M230.1,820.5 Q211.9,820.5 193.6,799.7" fill="none" stroke="#3f2c1b" stroke-width="0.6" filter="url(#ink)"/>
-<circle cx="230.1" cy="820.5" r="1.4" fill="#3f2c1b"/>
-<text x="189.6" y="803.7" font-family="'Apple Chancery','Segoe Print','URW Chancery L',Georgia,serif" font-size="14.5" fill="#3f2c1b" text-anchor="end" font-style="italic" >eye 124° × 62°</text>
-<text x="189.6" y="819.7" font-family="'Apple Chancery','Segoe Print','URW Chancery L',Georgia,serif" font-size="12.5" fill="#7f6547" text-anchor="end" font-style="italic" >sees 26 world units</text>
-<text x="189.6" y="835.7" font-family="'Apple Chancery','Segoe Print','URW Chancery L',Georgia,serif" font-size="12.5" fill="#7f6547" text-anchor="end" font-style="italic" >a narrow, far-seeing eye</text>
-<path d="M259.6,850.7 Q239.7,850.7 219.7,869.7" fill="none" stroke="#3f2c1b" stroke-width="0.6" filter="url(#ink)"/>
-<circle cx="259.6" cy="850.7" r="1.4" fill="#3f2c1b"/>
-<text x="215.7" y="873.7" font-family="'Apple Chancery','Segoe Print','URW Chancery L',Georgia,serif" font-size="14.5" fill="#3f2c1b" text-anchor="end" font-style="italic" >fat store 259</text>
-<text x="215.7" y="889.7" font-family="'Apple Chancery','Segoe Print','URW Chancery L',Georgia,serif" font-size="12.5" fill="#7f6547" text-anchor="end" font-style="italic" >energy it can hold</text>
-<path d="M344.5,818.8 Q358.5,818.8 372.4,810.1" fill="none" stroke="#3f2c1b" stroke-width="0.6" filter="url(#ink)"/>
-<circle cx="344.5" cy="818.8" r="1.4" fill="#3f2c1b"/>
-<text x="376.4" y="814.1" font-family="'Apple Chancery','Segoe Print','URW Chancery L',Georgia,serif" font-size="14.5" fill="#3f2c1b" text-anchor="start" font-style="italic" >mass 0.76</text>
-<text x="376.4" y="830.1" font-family="'Apple Chancery','Segoe Print','URW Chancery L',Georgia,serif" font-size="12.5" fill="#7f6547" text-anchor="start" font-style="italic" >× a newcomer&#x27;s</text>
+<text x="208.3" y="926.2" font-family="Georgia,'Times New Roman',serif" font-size="9.5" fill="#7f6547" text-anchor="middle" font-style="normal" >0</text>
+<text x="250.5" y="926.2" font-family="Georgia,'Times New Roman',serif" font-size="9.5" fill="#7f6547" text-anchor="middle" font-style="normal" >1</text>
+<text x="292.7" y="926.2" font-family="Georgia,'Times New Roman',serif" font-size="9.5" fill="#7f6547" text-anchor="middle" font-style="normal" >2</text>
+<text x="334.9" y="926.2" font-family="Georgia,'Times New Roman',serif" font-size="9.5" fill="#7f6547" text-anchor="middle" font-style="normal" >3</text>
+<text x="377.2" y="926.2" font-family="Georgia,'Times New Roman',serif" font-size="9.5" fill="#7f6547" text-anchor="middle" font-style="normal" >4</text>
+<text x="387.2" y="916.7" font-family="Georgia,'Times New Roman',serif" font-size="11" fill="#7f6547" text-anchor="start" font-style="italic" >world units*</text>
+<text x="534.0" y="947.2" font-family="Georgia,'Times New Roman',serif" font-size="10.5" fill="#7f6547" text-anchor="end" font-style="italic" >* consistent depiction across cards</text>
+<path d="M230.6,820.6 Q212.4,820.6 194.3,800.0" fill="none" stroke="#3f2c1b" stroke-width="0.6" filter="url(#ink)"/>
+<circle cx="230.6" cy="820.6" r="1.4" fill="#3f2c1b"/>
+<text x="190.3" y="804.0" font-family="'Apple Chancery','Segoe Print','URW Chancery L',Georgia,serif" font-size="14.5" fill="#3f2c1b" text-anchor="end" font-style="italic" >eye 139° × 70°</text>
+<text x="190.3" y="820.0" font-family="'Apple Chancery','Segoe Print','URW Chancery L',Georgia,serif" font-size="12.5" fill="#7f6547" text-anchor="end" font-style="italic" >sees 25 world units</text>
+<text x="190.3" y="836.0" font-family="'Apple Chancery','Segoe Print','URW Chancery L',Georgia,serif" font-size="12.5" fill="#7f6547" text-anchor="end" font-style="italic" >an eye of the usual shape</text>
+<path d="M259.8,850.5 Q240.0,850.5 220.3,869.5" fill="none" stroke="#3f2c1b" stroke-width="0.6" filter="url(#ink)"/>
+<circle cx="259.8" cy="850.5" r="1.4" fill="#3f2c1b"/>
+<text x="216.3" y="873.5" font-family="'Apple Chancery','Segoe Print','URW Chancery L',Georgia,serif" font-size="14.5" fill="#3f2c1b" text-anchor="end" font-style="italic" >fat store 239</text>
+<text x="216.3" y="889.5" font-family="'Apple Chancery','Segoe Print','URW Chancery L',Georgia,serif" font-size="12.5" fill="#7f6547" text-anchor="end" font-style="italic" >energy it can hold</text>
+<path d="M344.0,818.9 Q357.9,818.9 371.7,810.3" fill="none" stroke="#3f2c1b" stroke-width="0.6" filter="url(#ink)"/>
+<circle cx="344.0" cy="818.9" r="1.4" fill="#3f2c1b"/>
+<text x="375.7" y="814.3" font-family="'Apple Chancery','Segoe Print','URW Chancery L',Georgia,serif" font-size="14.5" fill="#3f2c1b" text-anchor="start" font-style="italic" >mass 0.74</text>
+<text x="375.7" y="830.3" font-family="'Apple Chancery','Segoe Print','URW Chancery L',Georgia,serif" font-size="12.5" fill="#7f6547" text-anchor="start" font-style="italic" >× a newcomer&#x27;s</text>
 </g></svg>
