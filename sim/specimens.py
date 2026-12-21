@@ -21,7 +21,7 @@ parts, top to bottom:
     - the body on its side, with handwritten notes on its eye, fat store and
       mass, and a scale bar in world units beneath
 
-Runs saved with a birth log also get <run>-tree.svg to go in front of their cards: as tall as
+Runs saved with a birth log also get <run>-lineages.svg to go in front of their cards: as tall as
 a card, wider, under the same habitat label, with two views on one time axis
 (sim/phylogeny.py): the ancestry of everyone alive at the end, coloured by species with the
 same ink as the cards, and the whole population at each tick stacked by line, including the
@@ -642,7 +642,7 @@ def card(sp, unit, L):
     return "\n".join(s)
 
 
-# ---------------------------------------------------------------- the family tree
+# ---------------------------------------------------------------- the lineages page
 def nice_step(span, n=6):
     """A round tick interval giving about n marks over span."""
     raw = span / n
@@ -684,6 +684,39 @@ def legend_row(items, x0, x1, y, size=11.5):
     return "\n".join(out), len(lines)
 
 
+GLOSSARY = [
+    ("newcomer", "a swimmer with a random genome and no parent, added at the start and whenever "
+                 "the population falls below its minimum"),
+    ("founder", "a newcomer whose line is still alive at the end"),
+    ("line", "a swimmer and all its descendants"),
+    ("species", "the living, grouped by how alike their connection weights are; numbered by size"),
+    ("common stock", "ancestors of more than one species, and their offspring that died out"),
+    ("extinct line", "a line with no one alive at the end; the largest are lettered"),
+]
+
+
+def glossary(items, x, y, w, size=10.5):
+    """Terms in small capitals, each running straight into its meaning, in a ruled column."""
+    import textwrap
+    chars = int(w / (size * 0.47))
+    out = [f'<line x1="{x - 14:.1f}" y1="{y:.1f}" x2="{x - 14:.1f}" y2="{y + PANEL_H - 6:.1f}" stroke="{RULE}" '
+           f'stroke-width="0.8"/>',
+           text(x, y + 12, "TERMS", 9.5, FADED, "start", SERIF, extra='letter-spacing="2.5"')]
+    yy = y + 34
+    for term, meaning in items:
+        lead = int(len(term) * 1.35) + 2              # small capitals run wider than the italic
+        lines = textwrap.wrap(" " * lead + meaning, chars)
+        lines[0] = lines[0].lstrip()
+        out.append(f'<text x="{x:.1f}" y="{yy:.1f}" font-family="{SERIF}" font-size="{size}">'
+                   f'<tspan font-size="8.5" letter-spacing="0.8" fill="{INK}">{esc(term.upper())}</tspan>'
+                   f'<tspan dx="6" font-style="italic" fill="{FADED}">{esc(lines[0])}</tspan></text>')
+        for ln in lines[1:]:
+            yy += 13
+            out.append(text(x, yy, ln, size, FADED, "start", SERIF, "italic"))
+        yy += 21
+    return "\n".join(out)
+
+
 def tree_page(t, info, L):
     """The run on one page: the habitat label, its figures, and two views on one time axis: the
     ancestry of the living (left) and the whole population by line (right). Wider than a card,
@@ -697,7 +730,8 @@ def tree_page(t, info, L):
     letter = {id(r): "ABCDEFGHJK"[i] for i, r in enumerate(extinct)}
 
     # the run in figures, opposite the label
-    rows = [("founders", f"{t['founders']:,}, {len(roots)} with heirs alive"),
+    rows = [("newcomers", f"{t['founders']:,}"),
+            ("founders", f"{len(roots)}"),
             ("births", f"{t['births']:,}"),
             ("alive at end", f"{t['n_leaves']:,}")]
     if bands:
@@ -710,7 +744,8 @@ def tree_page(t, info, L):
         big = max(extinct, key=lambda r: r["peak"])
         rows.append(("largest extinct", f"line {letter[id(big)]}: {big['peak']} alive, gone by {big['y1']:,}"))
     bx = PAD + PANEL_W + 28
-    s += [text(bx, PAD + 34, "Family tree", 30, INK, "start", SERIF, "italic"), facts(rows, bx, PAD + 68)]
+    s += [text(bx, PAD + 34, "Lineages", 30, INK, "start", SERIF, "italic"), facts(rows, bx, PAD + 68)]
+    s.append(glossary(GLOSSARY, bx + 324, PAD + 10, W - PAD - (bx + 324)))
 
     # one time axis for both views, ruled like a ledger
     top, bottom = L["sec1"] + 44, H - 150
@@ -754,9 +789,9 @@ def tree_page(t, info, L):
     if roots:
         r0 = min(roots, key=lambda r: (nodes[r]["x"], nodes[r]["y"]))
         fx, fy = tx(nodes[r0]["x"]), ty(nodes[r0]["y"])
-        lines = ["founder" if len(roots) == 1 else f"{len(roots)} founders", "a random newcomer"]
+        lines = ["founder" if len(roots) == 1 else f"{len(roots)} founders"]
         side = "right" if fx < (lx0 + lx1) / 2 else "left"
-        s.append(note(fx + (4 if side == "right" else -4), fy, fx + (56 if side == "right" else -56), fy + 26,
+        s.append(note(fx + (4 if side == "right" else -4), fy, fx + (56 if side == "right" else -56), fy + 22,
                       lines, side))
     if t["mrca"]:
         mt = t["mrca"][0]
@@ -874,7 +909,7 @@ def main():
             trees.append((run, t, dict(rows=rows, changed=changed, now=eco.world.tick,
                                        colours={k + 1: species_ink(k + 1) for k in range(len(found[:a.per_run]))})))
         else:
-            print(f"{path}: no birth log (saved before lineage was recorded), so no family tree")
+            print(f"{path}: no birth log (saved before lineage was recorded), so no lineages page")
     if not specs:
         raise SystemExit("no living swimmers in those runs")
     out = Path(a.out_dir)
@@ -885,7 +920,7 @@ def main():
         f.write_text(card(sp, a.unit, L))
         print(f"{f}  {sp['count']}/{sp['pop']} living  mass {sp['mass']:.2f}  {sp['neurons']} neurons")
     for run, t, info in trees:
-        f = out / f"{run}-tree.svg"
+        f = out / f"{run}-lineages.svg"
         f.write_text(tree_page(t, info, L))
         print(f"{f}  {t['founders']} founders, {len(t['roots'])} with living descendants")
 

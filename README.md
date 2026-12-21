@@ -40,7 +40,7 @@ motors; sepia connections excite, indigo inhibit) with a key straight
 underneath, and then its body, with notes on its eye, fat store and mass.
 
 Runs also keep a birth log (every swimmer's parent, birth and death), so each
-run gets a family tree page, `<run>-tree.svg`, to lead its species cards. It is
+run gets a lineages page, `<run>-lineages.svg`, to lead its species cards. It is
 as tall as a card but wider, with two views on one time axis. On the left, the
 ancestry of everyone alive at the end, traced back to the random newcomers the
 run started with and coloured by species to match the cards. On the right, the
@@ -48,7 +48,9 @@ whole population at each tick, stacked by line: each species with the relatives
 that died out along the way, the stock they share, the largest lines that died
 out (lettered, and marked on the tree where they split off), and every smaller
 lost line together. Runs saved before the birth log existed get cards but no
-tree; runs saved before deaths were logged get the ancestry only.
+lineages page; runs saved before deaths were logged get the ancestry only.
+The page carries a short glossary: newcomer, founder, line, species, common
+stock, extinct line.
 
 Make cards from your own saved runs, one SVG per species:
 
@@ -141,8 +143,8 @@ sim/brain.py     phenotypes: running networks, activations, plasticity, inspecti
 sim/ecology.py   open-ended life cycle tying it together; stats; save/load
 sim/server.py    stdlib HTTP + Server-Sent Events; sim runs in its own thread
 sim/run.py       headless CLI
-sim/phylogeny.py family trees from a run's birth log
-sim/specimens.py specimen cards (one SVG per species) and a family-tree page per run, from saved runs
+sim/phylogeny.py ancestry and population-by-line from a run's birth log
+sim/specimens.py specimen cards (one SVG per species) and a lineages page per run, from saved runs
 web/app.js       3D scene, stream, picking          web/panel.js      run controls, stats, chart
 web/layout.js    open/close/dock the panels
 web/inspector.js brain visualisation                web/settings.js   schema-driven settings form
@@ -167,4 +169,4 @@ automatically. Mark it `live=True` only if the code reads it every tick.
 - **Directions to try:** sexual reproduction (crossover between masked genomes),
   seasonal or migrating blooms, a "smell" gradient channel, curiosity-style
   intrinsic signals for plasticity, species over time (the birth log already
-  records every lineage; the family tree only draws the survivors' ancestry).
+  records every lineage).
