@@ -20,6 +20,49 @@ from .ecology import LINEAGE
 
 UID, PARENT, TICK, DIED = (LINEAGE.index(k) for k in ("uid", "parent", "tick", "died"))
 
+CUT_SHARE = 1 / 3       # species cut: this share of the way back from now to the living's common ancestor
+
+
+def clades(lineage, alive_uids, now, cut=None, share=CUT_SHARE):
+    """Species by ancestry: draw a line across the family tree at tick `cut`; every line that
+    crosses it, with all its living descendants, is one species. A living swimmer's species is
+    named by its last ancestor born by the cut (itself, if it was born by then); a newcomer
+    born after the cut starts a species of its own.
+
+    cut: the tick to cut at. None: `share` of the way back from now to the most recent common
+    ancestor of everyone alive (or to the oldest founder with living descendants, when they
+    descend from more than one). Measured on the run's own tree because runs breed at very
+    different speeds: a generation is ~300 ticks in some and ~2,500 in others.
+
+    Returns (cut, species): species is a list of (ancestor uid, array of living uids), largest
+    first, ties by older ancestor."""
+    lin = np.asarray(lineage)
+    parent, tick = lin[:, PARENT], lin[:, TICK]
+    n = len(lin)
+    alive_uids = np.asarray(alive_uids, int)
+    if not alive_uids.size:
+        return cut, []
+    living = np.zeros(n, int)                    # living descendants of each swimmer, itself included
+    living[alive_uids] = 1
+    on = living.astype(bool)
+    for u in range(n - 1, -1, -1):               # a child's uid is always larger than its parent's
+        p = parent[u]
+        if p >= 0 and living[u]:
+            living[p] += living[u]
+            on[p] = True
+    if cut is None:
+        shared = np.flatnonzero(living == alive_uids.size)
+        top = tick[shared.max()] if shared.size else tick[on & (parent < 0)].min()
+        cut = int(round(now - share * (now - top)))
+    head = np.arange(n)                          # last ancestor born by the cut, for the ancestors of the living
+    for u in np.flatnonzero(on):
+        if tick[u] > cut and parent[u] >= 0:
+            head[u] = head[parent[u]]
+    names, counts = np.unique(head[alive_uids], return_counts=True)
+    order = np.lexsort((names, -counts))
+    species = [(int(names[i]), np.sort(alive_uids[head[alive_uids] == names[i]])) for i in order]
+    return cut, species
+
 
 def family_tree(lineage, alive_uids, now, species_of=None, max_dead=8, samples=240):
     """Both views of a run.
