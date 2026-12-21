@@ -82,18 +82,20 @@
 </g>
 <text x="322.0" y="52.0" font-family="Georgia,'Times New Roman',serif" font-size="30" fill="#3f2c1b" text-anchor="start" font-style="italic" >Species 2</text>
 <text x="458.9" y="52.0" font-family="Georgia,'Times New Roman',serif" font-size="20" fill="#3f6f73" text-anchor="start" font-style="italic" >herbivore</text>
-<rect x="322.0" y="66.0" width="49.0" height="8" fill="#74989b" filter="url(#watercolour)"/>
+<rect x="322.0" y="66.0" width="19.1" height="8" fill="#74989b" filter="url(#watercolour)"/>
 <rect x="322.0" y="66.0" width="210" height="8" fill="none" stroke="#3f2c1b" stroke-width="0.7"/>
 <text x="322.0" y="100.0" font-family="Georgia,'Times New Roman',serif" font-size="8.5" fill="#7f6547" text-anchor="start" font-style="normal" letter-spacing="0.6">ALIVE</text>
-<text x="428.0" y="100.0" font-family="Georgia,'Times New Roman',serif" font-size="12.5" fill="#3f2c1b" text-anchor="start" font-style="italic" >154 of 660 · 23%</text>
+<text x="428.0" y="100.0" font-family="Georgia,'Times New Roman',serif" font-size="12.5" fill="#3f2c1b" text-anchor="start" font-style="italic" >60 of 660 · 9%</text>
 <text x="322.0" y="119.0" font-family="Georgia,'Times New Roman',serif" font-size="8.5" fill="#7f6547" text-anchor="start" font-style="normal" letter-spacing="0.6">RANK</text>
-<text x="428.0" y="119.0" font-family="Georgia,'Times New Roman',serif" font-size="12.5" fill="#3f2c1b" text-anchor="start" font-style="italic" >2 of 6 species</text>
+<text x="428.0" y="119.0" font-family="Georgia,'Times New Roman',serif" font-size="12.5" fill="#3f2c1b" text-anchor="start" font-style="italic" >2 of 36 species</text>
 <text x="322.0" y="138.0" font-family="Georgia,'Times New Roman',serif" font-size="8.5" fill="#7f6547" text-anchor="start" font-style="normal" letter-spacing="0.6">GENERATION</text>
-<text x="428.0" y="138.0" font-family="Georgia,'Times New Roman',serif" font-size="12.5" fill="#3f2c1b" text-anchor="start" font-style="italic" >142 (median)</text>
+<text x="428.0" y="138.0" font-family="Georgia,'Times New Roman',serif" font-size="12.5" fill="#3f2c1b" text-anchor="start" font-style="italic" >144 (median)</text>
 <text x="322.0" y="157.0" font-family="Georgia,'Times New Roman',serif" font-size="8.5" fill="#7f6547" text-anchor="start" font-style="normal" letter-spacing="0.6">DIET</text>
 <text x="428.0" y="157.0" font-family="Georgia,'Times New Roman',serif" font-size="12.5" fill="#3f2c1b" text-anchor="start" font-style="italic" >plankton only</text>
-<text x="322.0" y="176.0" font-family="Georgia,'Times New Roman',serif" font-size="8.5" fill="#7f6547" text-anchor="start" font-style="normal" letter-spacing="0.6">SPECIMEN</text>
-<text x="428.0" y="176.0" font-family="Georgia,'Times New Roman',serif" font-size="12.5" fill="#3f2c1b" text-anchor="start" font-style="italic" >its typical member</text>
+<text x="322.0" y="176.0" font-family="Georgia,'Times New Roman',serif" font-size="8.5" fill="#7f6547" text-anchor="start" font-style="normal" letter-spacing="0.6">ANCESTOR</text>
+<text x="428.0" y="176.0" font-family="Georgia,'Times New Roman',serif" font-size="12.5" fill="#3f2c1b" text-anchor="start" font-style="italic" >#62030 · tick 110,086</text>
+<text x="322.0" y="195.0" font-family="Georgia,'Times New Roman',serif" font-size="8.5" fill="#7f6547" text-anchor="start" font-style="normal" letter-spacing="0.6">SPECIMEN</text>
+<text x="428.0" y="195.0" font-family="Georgia,'Times New Roman',serif" font-size="12.5" fill="#3f2c1b" text-anchor="start" font-style="italic" >its typical member</text>
 <path d="M18,307.5 H203.4 M362.6,307.5 H547.9980330509507" stroke="#3f2c1b" stroke-opacity="0.55" stroke-width="0.7"/><text x="283.0" y="311.0" font-family="Georgia,'Times New Roman',serif" font-size="10.5" fill="#7f6547" text-anchor="middle" font-style="normal" letter-spacing="3">NERVOUS SYSTEM</text>
 <g filter="url(#ink)" fill="none">
 <path d="M290.0,403.5 C290.0,485.2 403.0,485.2 403.0,567.0" stroke="#8e3b1c" stroke-opacity="0.22" stroke-width="0.41"/>

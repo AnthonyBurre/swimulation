@@ -26,9 +26,11 @@ a mass of about 0.75. With open feeding, where being bigger than a neighbour mea
 you can eat it, they grew to about 1.7. Open feeding also sped evolution up
 with seed 0: about 50,000 swimmers were eaten, and turnover reached 545
 generations, against 151 on plankton only. Yet eating other swimmers stayed a
-sideline. Every species in both open-feeding runs is still a herbivore, getting
-10% or less of its lifetime energy from prey (6% across the whole population
-for seed 0, 2% for seed 1). Our guess is that the bigger bodies are more about
+sideline. All 3 species in the seed-0 open-feeding run are still herbivores,
+getting 8% or less of their lifetime energy from prey. With seed 1, 32 of its
+33 species are herbivores; the exception is a small one of 11 swimmers that gets
+20% from prey, just over the line into omnivore. Across the whole population,
+prey was 6% of lifetime energy for seed 0 and 2% for seed 1. Our guess is that the bigger bodies are more about
 not being eaten than about eating.
 
 In every run, one newcomer is the ancestor of everyone alive at the end. With the
