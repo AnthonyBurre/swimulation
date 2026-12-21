@@ -10,8 +10,9 @@ parts, top to bottom:
     - a header: on the left a typed label describing the habitat and run (its
       length, the water, the plankton, carnivory, what brains cost, learning,
       and every setting that differs from the default, starred); on the right
-      the species: its rank in the run, its share of the population and its
-      median generation
+      the species: its rank in the run, its share of the population, its
+      median generation and its diet (herbivore, omnivore or carnivore, by the
+      share of its members' lifetime energy that came from prey)
     - the nervous system: senses along the top (the two retina grids as the eye
       sees them, and the five body senses, each named), hidden neurons in the
       middle, motors at the bottom; the strongest connections only, drawn from
@@ -135,7 +136,24 @@ def setting(key, saved):
     return f"{ALIAS.get(key, f)}={v}"
 
 
-def describe(eco, slot, members, pop, run, rank, saved, tick, n_species=None):
+PREY_LOW, PREY_HIGH = 0.2, 0.8      # share of lifetime energy from prey: herbivore below, carnivore above
+
+
+def diet(saved, gained, members):
+    """What a species lives on, from its members' lifetime energy from plankton and from prey:
+    (herbivore | omnivore | carnivore, how it is measured), or (None, None) for a run with
+    predation on that was saved before diet was recorded."""
+    if not saved.get("predation", {}).get("enabled", False):
+        return "herbivore", "plankton only"
+    if gained is None:
+        return None, None
+    plankton, prey = gained[members].sum(0)
+    p = prey / max(plankton + prey, 1e-9)
+    kind = "herbivore" if p < PREY_LOW else "carnivore" if p > PREY_HIGH else "omnivore"
+    return kind, f"{p:.0%} energy from prey"
+
+
+def describe(eco, slot, members, pop, run, rank, saved, tick, n_species=None, gained=None):
     g, w, cfg, L = eco.genomes, eco.world, eco.cfg, eco.senses
     M = {k: g.M[k][slot] for k in MATRICES}
     Wt = {k: g.W[k][slot] * M[k] for k in MATRICES}
@@ -151,6 +169,7 @@ def describe(eco, slot, members, pop, run, rank, saved, tick, n_species=None):
         eta=float(eco.brains.eta[slot]) if plastic else None, eta_max=cfg.brain.eta_max,
         share=members.size / pop, count=members.size, pop=pop, n_species=n_species or rank,
         gen=int(np.median(eco.generation[members])),
+        diet=diet(saved, gained, members),
         agent_radius=cfg.world.agent_radius, **L.eye_info(slot))
 
 
@@ -535,7 +554,12 @@ def facts(rows, x, y, lh=19):
 
 def species_block(sp, x, y):
     """Who this is: the species' size and rank in its run and its age in generations."""
-    s = [text(x, y + 30, f"Species {sp['rank']}", 30, INK, "start", SERIF, "italic")]
+    title = f"Species {sp['rank']}"
+    s = [text(x, y + 30, title, 30, INK, "start", SERIF, "italic")]
+    kind, measured = sp["diet"]
+    if kind:
+        s.append(text(x + est(title, 30, 0.47) + 10, y + 30, kind, 20, species_ink(sp["rank"]), "start", SERIF,
+                      "italic"))
     bw, by = 210, y + 44
     s.append(f'<rect x="{x:.1f}" y="{by:.1f}" width="{bw * sp["share"]:.1f}" height="8" '
              f'fill="{species_wash(sp["rank"])}" filter="url(#watercolour)"/>')
@@ -544,6 +568,7 @@ def species_block(sp, x, y):
     s.append(facts([("alive", f"{sp['count']} of {sp['pop']} · {sp['share']:.0%}"),
                     ("rank", f"{sp['rank']} of {sp['n_species']} species"),
                     ("generation", f"{sp['gen']} (median)"),
+                    *([("diet", measured)] if measured else []),
                     ("specimen", "its typical member")], x, by + 34))
     return "\n".join(s)
 
@@ -626,8 +651,9 @@ def card(sp, unit, L):
         s.append(f'<line x1="{x0 + u * ppu:.1f}" y1="{bar:.1f}" x2="{x0 + u * ppu:.1f}" y2="{bar - 6:.1f}"/>')
     s.append("</g>")
     s += [text(x0 + u * ppu, bar + 13, u, 9.5, FADED, "middle", SERIF) for u in range(n + 1)]
-    s.append(text(x0 + n * ppu + 10, bar + 3.5, "world units", 11, FADED, "start", SERIF, "italic"))
-    s.append(text(W / 2, bar + 34, "every card drawn to the same scale", 11, FADED, "middle", SERIF, "italic"))
+    s.append(text(x0 + n * ppu + 10, bar + 3.5, "world units*", 11, FADED, "start", SERIF, "italic"))
+    s.append(text(W - PAD - 14, bar + 34, "* world units are the same on every card", 10.5,
+                  FADED, "end", SERIF, "italic"))
 
     # handwritten notes on the body
     eye = ("a narrow, far-seeing eye" if sp["eye"] < 0.9 else "a wide, near-sighted eye" if sp["eye"] > 1.1
@@ -747,7 +773,7 @@ def tree_page(t, info, L):
         big = max(extinct, key=lambda r: r["peak"])
         rows.append(("largest extinct", f"line {letter[id(big)]}: {big['peak']} alive, gone by {big['y1']:,}"))
     bx = PAD + PANEL_W + 28
-    s += [text(bx, PAD + 34, "Lineages", 30, INK, "start", SERIF, "italic"), facts(rows, bx, PAD + 68)]
+    s += [text(bx, PAD + 34, info["title"], min(30, 280 / est(info["title"], 1)), INK, "start", SERIF, "italic"), facts(rows, bx, PAD + 68)]
     s.append(glossary(GLOSSARY, bx + 324, PAD + 10, W - PAD - (bx + 324)))
 
     # one time axis for both views, ruled like a ledger
@@ -925,13 +951,16 @@ def main():
         found, pop = species(eco)
         run = eco.name                               # older saves: the file's name
         for k, (slot, members) in enumerate(found[:a.per_run]):
-            specs.append(describe(eco, slot, members, pop, run, k + 1, saved, tick, len(found)))
+            specs.append(describe(eco, slot, members, pop, run, k + 1, saved, tick, len(found),
+                                  d["gained"] if "gained" in d.files else None))
         if "lineage" in d.files:
             species_of = {int(eco.uid[m]): k + 1 for k, (_, members) in enumerate(found[:a.per_run])
                           for m in members}
             t = family_tree(eco.lineage(), eco.uid[np.flatnonzero(eco.world.alive)], eco.world.tick, species_of)
             rows, changed = habitat(saved, tick, run)
+            preds = saved.get("predation", {}).get("enabled", False)
             trees.append((run, t, dict(rows=rows, changed=changed, now=eco.world.tick,
+                                       title="Predator–prey lineages" if preds else "Herbivore lineages",
                                        colours={k + 1: species_ink(k + 1) for k in range(len(found[:a.per_run]))})))
         else:
             print(f"{path}: no birth log (saved before lineage was recorded), so no lineages page")

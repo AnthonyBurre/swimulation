@@ -50,6 +50,7 @@ class World:
         self.age = np.zeros(N, np.int64)
         self.food_eaten = np.zeros(N, np.int64)
         self.kills = np.zeros(N, np.int64)           # swimmers this one has eaten
+        self.gained = np.zeros((N, 2))               # lifetime energy from plankton, from prey
         self.cap = np.full(N, float(cfg.max_energy))  # energy capacity (from the genome)
         self.mass = np.ones(N)                       # relative to a standard newcomer (set by ecology)
         self.eaten = np.zeros(N, bool)               # eaten by a predator this tick
@@ -176,6 +177,7 @@ class World:
         self.age[idx] = 0
         self.food_eaten[idx] = 0
         self.kills[idx] = 0
+        self.gained[idx] = 0
 
     def kill(self, mask):
         self.alive &= ~mask
@@ -260,6 +262,7 @@ class World:
             ate = np.bincount(ai[nearest[hit]], minlength=self.N)
             self.energy += ate * cfg.food_energy
             self.food_eaten += ate
+            self.gained[:, 0] += ate * cfg.food_energy
             self.food_active[fi[hit]] = False
         return ate
 
@@ -286,6 +289,7 @@ class World:
         gain = pc.efficiency * (np.maximum(self.energy[prey], 0) + pc.tissue_energy * self.mass[prey])
         np.add.at(self.energy, pred, gain)
         np.add.at(self.kills, pred, 1)
+        np.add.at(self.gained[:, 1], pred, gain)
         self.alive[prey] = False
         self.eaten[prey] = True
 

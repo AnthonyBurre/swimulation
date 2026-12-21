@@ -39,7 +39,7 @@ from .senses import Senses, eye_limits
 from .world import MOTORS, World
 
 SAMPLE_EVERY = 50
-EXTRA = ("config", "generation", "tick", "uid", "next_uid", "lineage", "name")   # saved arrays that aren't genome
+EXTRA = ("config", "generation", "tick", "uid", "next_uid", "lineage", "name", "gained")   # saved arrays that aren't genome
 
 
 class Ecosystem:
@@ -228,7 +228,7 @@ class Ecosystem:
         al = np.flatnonzero(self.world.alive)
         np.savez_compressed(path, config=json.dumps(to_dict(self.cfg)), tick=self.world.tick,
                             generation=self.generation[al], uid=self.uid[al], next_uid=self.next_uid, name=self.name,
-                            lineage=self.lineage(), **self.genomes.export(al))
+                            lineage=self.lineage(), gained=self.world.gained[al], **self.genomes.export(al))
 
     @classmethod
     def load(cls, path):
