@@ -699,7 +699,7 @@ def body_section(sp, unit, L, fossil=False):
     s.append("</g>")
     s += [text(x0 + u * ppu, bar + 13, u, 9.5, FADED, "middle", SERIF) for u in range(n + 1)]
     s.append(text(x0 + n * ppu + 10, bar + 3.5, "world units*", 11, FADED, "start", SERIF, "italic"))
-    s.append(text(W - PAD - 14, bar + 34, "* world units are the same on every card", 10.5,
+    s.append(text(W - PAD - 14, bar + 34, "* consistent depiction across cards", 10.5,
                   FADED, "end", SERIF, "italic"))
 
     # handwritten notes on the body
