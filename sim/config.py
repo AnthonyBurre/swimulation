@@ -104,8 +104,8 @@ class BodyConfig:
 class PredationConfig:
     """Swimmers eating swimmers. Nothing in the genome says 'predator': any swimmer much heavier
     than another can eat it when it gets close enough."""
-    enabled: bool = knob(False, "Carnivory", live=True,
-                         help="Let swimmers eat sufficiently smaller swimmers")
+    enabled: bool = knob(False, "Open feeding", live=True,
+                         help="Off: plankton only. On: swimmers can also eat sufficiently smaller swimmers")
     size_ratio: float = knob(1.3, "Mass ratio needed to eat", lo=1.05, hi=10, step=0.05, live=True,
                              help="A swimmer can eat another whose mass is at most 1/this of its own")
     reach: float = knob(1.0, "Bite reach", lo=0, hi=6, step=0.1, live=True,
@@ -259,7 +259,7 @@ class SimConfig:
 
 
 GROUPS = [("brain", "Brain"), ("mutation", "Mutation"), ("ecology", "Ecology"),
-          ("body", "Body size"), ("predation", "Predation"), ("senses", "Senses"), ("world", "World")]
+          ("body", "Body size"), ("predation", "Feeding"), ("senses", "Senses"), ("world", "World")]
 
 
 def schema(cfg: SimConfig):

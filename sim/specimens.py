@@ -8,7 +8,7 @@ the most numerous get a card each, named <run>-<rank>.svg. A card has three
 parts, top to bottom:
 
     - a header: on the left a typed label describing the habitat and run (its
-      length, the water, the plankton, carnivory, what brains cost, learning,
+      length, the water, the plankton, feeding, what brains cost, learning,
       and every setting that differs from the default, starred); on the right
       the species: its rank in the run, its share of the population, its
       median generation and its diet (herbivore, omnivore or carnivore, by the
@@ -117,7 +117,8 @@ def habitat(saved, tick, run):
         ("food", f"{w.n_food} plankton, {w.food_energy:g} energy each" + star("world.n_food", "world.food_energy")),
         ("regrowth", f"{w.food_regrow:.1%}/tick, {w.food_patches} blooms"
          + star("world.food_regrow", "world.food_patches", "world.patch")),
-        ("predation", (f"on, at {pr.size_ratio:g}× prey mass" if pr.enabled else "off") + star("predation.")),
+        ("feeding", (f"open, at {pr.size_ratio:g}× prey mass" if pr.enabled else "plankton only")
+         + star("predation.")),
         ("brain cost", f"{e.neuron_cost:g}/neuron/tick" + star("ecology.neuron_cost", "ecology.connection_cost")),
         ("learning", ("Oja, in lifetime" if b.plasticity != "none" else "none")
          + star("brain.plasticity", "brain.eta_max")),
@@ -125,14 +126,15 @@ def habitat(saved, tick, run):
     return rows, [setting(k, saved) for k in changed]
 
 
-ALIAS = {"predation.enabled": "carnivory"}
+ALIAS = {"predation.enabled": "feeding"}
+BOOL_WORDS = {"predation.enabled": ("open", "plankton only")}     # (on, off) in their own words
 
 
 def setting(key, saved):
     """One changed setting as it would be passed to `sim.run --set`, shortened: n_food=500."""
     g, f = key.split(".")
     v = saved[g][f]
-    v = ("on" if v else "off") if isinstance(v, bool) else f"{v:g}" if isinstance(v, float) else v
+    v = BOOL_WORDS.get(key, ("on", "off"))[0 if v else 1] if isinstance(v, bool) else f"{v:g}" if isinstance(v, float) else v
     return f"{ALIAS.get(key, f)}={v}"
 
 
@@ -714,11 +716,11 @@ def legend_row(items, x0, x1, y, size=11.5):
 
 
 GLOSSARY = [
-    ("newcomer", "a swimmer with a random genome and no parent, added at the start and whenever "
-                 "the population falls below its minimum"),
+    ("newcomer", "a random swimmer with no parent, added at the start and whenever the "
+                 "population is below its minimum"),
     ("founder", "a newcomer whose line is still alive at the end"),
     ("line", "a swimmer and all its descendants"),
-    ("species", "the living, grouped by how alike their connection weights are; numbered by size"),
+    ("species", "the living, grouped by alike connection weights; numbered by size"),
     ("common stock", "ancestors of more than one species, and their offspring that died out"),
     ("extinct line", "a line with no one alive at the end; the largest are lettered"),
 ]
@@ -727,11 +729,11 @@ GLOSSARY = [
 def glossary(items, x, y, w, size=10.5):
     """Terms in small capitals, each running straight into its meaning, in a ruled column."""
     import textwrap
-    chars = int(w / (size * 0.47))
+    chars = int(w / (size * 0.455))
     out = [f'<line x1="{x - 14:.1f}" y1="{y:.1f}" x2="{x - 14:.1f}" y2="{y + PANEL_H - 6:.1f}" stroke="{RULE}" '
            f'stroke-width="0.8"/>',
            text(x, y + 12, "TERMS", 9.5, FADED, "start", SERIF, extra='letter-spacing="2.5"')]
-    yy = y + 34
+    yy = y + 31
     for term, meaning in items:
         lead = int(len(term) * 1.35) + 2              # small capitals run wider than the italic
         lines = textwrap.wrap(" " * lead + meaning, chars)
@@ -742,7 +744,7 @@ def glossary(items, x, y, w, size=10.5):
         for ln in lines[1:]:
             yy += 13
             out.append(text(x, yy, ln, size, FADED, "start", SERIF, "italic"))
-        yy += 21
+        yy += 18
     return "\n".join(out)
 
 
@@ -774,7 +776,9 @@ def tree_page(t, info, L):
         rows.append(("largest extinct", f"line {letter[id(big)]}: {big['peak']} alive, gone by {big['y1']:,}"))
     bx = PAD + PANEL_W + 28
     s += [text(bx, PAD + 34, info["title"], min(30, 280 / est(info["title"], 1)), INK, "start", SERIF, "italic"), facts(rows, bx, PAD + 68)]
-    s.append(glossary(GLOSSARY, bx + 324, PAD + 10, W - PAD - (bx + 324)))
+    feeding = [("plankton only", "plankton is the only food"),
+               ("open feeding", f"also any swimmer it outweighs {info['ratio']:g}\u00a0to\u00a01")]
+    s.append(glossary(feeding + GLOSSARY, bx + 324, PAD + 10, W - PAD - (bx + 324)))
 
     # one time axis for both views, ruled like a ledger
     top, bottom = L["sec1"] + 44, H - 150
@@ -960,7 +964,8 @@ def main():
             rows, changed = habitat(saved, tick, run)
             preds = saved.get("predation", {}).get("enabled", False)
             trees.append((run, t, dict(rows=rows, changed=changed, now=eco.world.tick,
-                                       title="Predator–prey lineages" if preds else "Herbivore lineages",
+                                       title="Open feeding" if preds else "Plankton only",
+                                       ratio=from_dict(saved).predation.size_ratio,
                                        colours={k + 1: species_ink(k + 1) for k in range(len(found[:a.per_run]))})))
         else:
             print(f"{path}: no birth log (saved before lineage was recorded), so no lineages page")

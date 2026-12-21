@@ -13,7 +13,7 @@ and per connection, so network size is under selection too.
 
 Body mass = lean body + fat storage (the energy-capacity gene) + brain (hidden
 neurons), relative to a standard newcomer. Mass sets size, metabolism, speed,
-and with carnivory on, who can eat whom. The eye gene sets each swimmer's
+and with open feeding, who can eat whom. The eye gene sets each swimmer's
 field of view, cone width and sight range (senses.py).
 """
 
