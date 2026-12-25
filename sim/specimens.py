@@ -6,7 +6,7 @@ For each saved run, the living population is grouped into species by ancestry
 (sim/phylogeny.py, clades): a line drawn across the family tree a third of the
 way back from now to the common ancestor of the living, or at --species-cut;
 every line that crosses it, with all its living descendants, is one species.
-Runs saved before the birth log fall back to grouping by alike wiring. The most
+The most
 numerous species get a card each, named <run>-<rank>.svg; the card draws its
 typical member, the one whose wiring is nearest all the others'. A card has three
 parts, top to bottom:
@@ -17,8 +17,8 @@ parts, top to bottom:
       the species: its rank in the run, its share of the population, its
       median generation and its diet (herbivore, omnivore or carnivore, by the
       share of its members' lifetime energy that came from prey)
-    - the nervous system: senses along the top (the two retina grids as the eye
-      sees them, and the five body senses, each named), hidden neurons in the
+    - the nervous system: senses along the top (the retina grid as the eye
+      sees it, and the five body senses, each named), hidden neurons in the
       middle, motors at the bottom; the strongest connections only, drawn from
       the bottom edge of the senses so none are covered (sepia excites, indigo
       inhibits, dotted loops are hidden-to-hidden memory), with a key right
@@ -26,11 +26,11 @@ parts, top to bottom:
     - the body on its side, with handwritten notes on its eye, fat store and
       mass, and a scale bar in world units beneath
 
-Runs saved with a birth log also get <run>-lineages.svg to go in front of their cards: as tall as
+Each run also gets <run>-lineages.svg to go in front of their cards: as tall as
 a card, wider, under the same habitat label, with two views on one time axis
 (sim/phylogeny.py): the ancestry of everyone alive at the end, coloured by species with the
 same ink as the cards, and the whole population at each tick stacked by line, including the
-lines that died out. If deaths were recorded, the largest line that died out also gets
+lines that died out. The largest line that died out also gets
 <run>-fossil.svg: a card for one of its members at its peak: its body and neurons, but no connections, since the birth log
 keeps bodies (hidden-neuron count, fat store, eye) but not wiring.
 
@@ -58,7 +58,7 @@ from .world import MOTORS
 PAPER, INK, FADED, RULE = "#efe3c4", "#3f2c1b", "#7f6547", "#c9b48a"
 LABEL = "#f6eed6"               # the typed label's card stock, a shade lighter than the page
 EXCITE, INHIBIT = "#8e3b1c", "#33507a"
-WASH = {"closeness": "#4f7a86", "size": "#9a7a3a", "body": "#5f6670",
+WASH = {"shadow": "#4b4f57", "body": "#5f6670",
         "food": "#6f8f55", "swimmer": "#a5582c", "obstacle": "#77587f"}
 SCRIPT = "'Snell Roundhand','Apple Chancery','Segoe Script','URW Chancery L',Georgia,serif"
 HAND = "'Apple Chancery','Segoe Print','URW Chancery L',Georgia,serif"
@@ -100,28 +100,6 @@ def species_by_ancestry(eco, cut=None):
     return cut, found, len(alive)
 
 
-def species_by_wiring(eco, max_species=6):
-    """For runs saved without a birth log. Greedy clustering: repeatedly take the genome with
-    the most close relatives as a type specimen and assign those relatives to its species.
-    'Close' is the 20th percentile of all pairwise genome distances in this population."""
-    alive = np.flatnonzero(eco.world.alive)
-    X = genome_vectors(eco, alive).astype(np.float64)
-    sq = (X ** 2).sum(1)
-    D = np.sqrt(np.maximum(sq[:, None] + sq[None, :] - 2 * X @ X.T, 0))
-    tri = D[np.triu_indices(len(alive), 1)]
-    thr = np.percentile(tri, 20) if tri.size else 0.0
-    left = np.ones(len(alive), bool)
-    out = []
-    while left.any() and len(out) < max_species:
-        near = (D <= thr) & left[None, :] & left[:, None]
-        centre = int(near.sum(1).argmax())
-        members = np.flatnonzero(near[centre])
-        medoid = members[D[np.ix_(members, members)].sum(1).argmin()]
-        out.append(dict(slot=int(alive[medoid]), members=alive[members], ancestor=None, born=None))
-        left[members] = False
-    return None, out, len(alive)
-
-
 # ---------------------------------------------------------------- specimen data
 def changed_settings(saved):
     """Keys ("group.field") of the saved run's settings that differ from today's defaults.
@@ -141,17 +119,20 @@ def habitat(saved, tick, run):
     rows = [
         ("run", run),
         ("seed", f"{c.seed} · world layout {w.seed}" + star("world.seed")),
-        ("length", f"{tick:,} ticks" if tick else "not recorded"),
+        ("length", f"{tick:,} ticks"),
         ("world", f"{w.size:g} × {w.size:g} × {w.depth:g} deep, {w.n_obstacles} rocks"
          + star("world.size", "world.depth", "world.n_obstacles", "world.floor_amp", "world.current")),
         ("population", f"{e.min_population}–{e.capacity}, newcomers below {e.min_population}"
          + star("ecology.capacity", "ecology.min_population")),
-        ("food", f"{w.n_food} plankton, {w.food_energy:g} energy each" + star("world.n_food", "world.food_energy")),
-        ("regrowth", f"{w.food_regrow:.1%}/tick, {w.food_patches} blooms"
-         + star("world.food_regrow", "world.food_patches", "world.patch")),
+        ("food", f"{w.n_food} plankton, {w.animal_share:.0%} animals"
+         + star("world.n_food", "world.food_energy", "world.animal_share", "world.day")),
+        ("regrowth", (f"living, up to {w.food_bud:.1%}/tick each" if w.food_growth == "living" else
+                      f"{w.food_regrow:.1%}/tick, {w.food_patches} bloom{'s' * (w.food_patches != 1)}")
+         + star("world.food_regrow", "world.food_patches", "world.patch",
+                "world.food_growth", "world.food_bud", "world.food_crowd", "world.food_arrivals")),
         ("feeding", (f"open, at {pr.size_ratio:g}× prey mass" if pr.enabled else "plankton only")
          + star("predation.")),
-        ("brain cost", f"{e.neuron_cost:g}/neuron/tick" + star("ecology.neuron_cost", "ecology.connection_cost")),
+        ("brain cost", f"{e.fire_cost:g}/firing" + star("ecology.fire_cost")),
         ("learning", ("Oja, in lifetime" if b.plasticity != "none" else "none")
          + star("brain.plasticity", "brain.eta_max")),
     ]
@@ -175,19 +156,16 @@ PREY_LOW, PREY_HIGH = 0.2, 0.8      # share of lifetime energy from prey: herbiv
 
 def diet(saved, gained, members):
     """What a species lives on, from its members' lifetime energy from plankton and from prey:
-    (herbivore | omnivore | carnivore, how it is measured), or (None, None) for a run with
-    predation on that was saved before diet was recorded."""
+    (herbivore | omnivore | carnivore, how it is measured)."""
     if not saved.get("predation", {}).get("enabled", False):
         return "herbivore", "plankton only"
-    if gained is None:
-        return None, None
     plankton, prey = gained[members].sum(0)
     p = prey / max(plankton + prey, 1e-9)
     kind = "herbivore" if p < PREY_LOW else "carnivore" if p > PREY_HIGH else "omnivore"
     return kind, f"{p:.0%} energy from prey"
 
 
-def describe(eco, found, pop, run, rank, saved, tick, n_species=None, gained=None):
+def describe(eco, found, pop, run, rank, saved, tick, n_species, gained):
     slot, members = found["slot"], found["members"]
     g, w, cfg, L = eco.genomes, eco.world, eco.cfg, eco.senses
     M = {k: g.M[k][slot] for k in MATRICES}
@@ -202,7 +180,7 @@ def describe(eco, found, pop, run, rank, saved, tick, n_species=None, gained=Non
         hidden=np.flatnonzero(g.neuron[slot]), neurons=int(eco.n_neurons[slot]), conns=int(eco.n_conns[slot]),
         mass=float(w.mass[slot]), cap=float(w.cap[slot]),
         eta=float(eco.brains.eta[slot]) if plastic else None, eta_max=cfg.brain.eta_max,
-        share=members.size / pop, count=members.size, pop=pop, n_species=n_species or rank,
+        share=members.size / pop, count=members.size, pop=pop, n_species=n_species,
         gen=int(np.median(eco.generation[members])),
         diet=diet(saved, gained, members), ancestor=found["ancestor"], born=found["born"],
         agent_radius=cfg.world.agent_radius, **L.eye_info(slot))
@@ -406,7 +384,7 @@ def brain(sp, x0, y0, w, hy, my):
             s.append(f'<rect x="{x - cs / 2 + 0.5:.1f}" y="{y - cs / 2 + 0.5:.1f}" width="{cs - 1:.1f}" '
                      f'height="{cs - 1:.1f}" fill="{WASH.get(ch, INK)}" fill-opacity="{a:.2f}"/>')
         s.append(text(gx + gw / 2, y0 - 6, ch, 11.5, FADED, "middle", SERIF, "italic"))
-    # a bracket over the retinas: they are one eye
+    # a bracket over the retina
     ex0, ex1 = gx0 - 2, gx0 + len(chans) * (gw + GRID_GAP) - GRID_GAP + 2
     s.append(f'<path d="M{ex0:.1f},{y0 - 18:.1f} v-4 H{ex1:.1f} v4" fill="none" stroke="{FADED}" '
              f'stroke-width="0.7"/>')
@@ -445,7 +423,7 @@ def key(cx, y, w, stats):
          ("hidden", None, "hidden neuron"), ("motor", None, "motor")],
         [("cell", None, "darker sense: more wired in"),
          ("text", None, f"strongest {stats['shown']} of {stats['total']} connections drawn")],
-        [("text", None, "grids drawn as the eye sees: left to right, top row looking up")],
+        [("text", None, "grid drawn as the eye sees: left to right, top row looking up")],
     ]
     size, lh = 11, 17
     s = [f'<rect x="{cx - w / 2:.1f}" y="{y:.1f}" width="{w:.1f}" height="{len(rows) * lh + 10:.1f}" rx="3" '
@@ -473,7 +451,7 @@ def key(cx, y, w, stats):
             elif kind == "cell":
                 for q, a in enumerate((0.12, 0.45, 0.9)):
                     s.append(f'<rect x="{x + q * 6:.1f}" y="{my - 3:.1f}" width="5.4" height="5.4" '
-                             f'fill="{WASH["closeness"]}" fill-opacity="{a}"/>')
+                             f'fill="{WASH["shadow"]}" fill-opacity="{a}"/>')
             lx = x if kind == "text" else x + sw + 5
             s.append(text(lx, ty, label, size, FADED, "start", SERIF, "italic"))
             x += iw + 18
@@ -603,9 +581,7 @@ def species_block(sp, x, y):
     title = f"Species {sp['rank']}"
     s = [text(x, y + 30, title, 30, INK, "start", SERIF, "italic")]
     kind, measured = sp["diet"]
-    if kind:
-        s.append(text(x + est(title, 30, 0.47) + 10, y + 30, kind, 20, species_ink(sp["rank"]), "start", SERIF,
-                      "italic"))
+    s.append(text(x + est(title, 30, 0.47) + 10, y + 30, kind, 20, species_ink(sp["rank"]), "start", SERIF, "italic"))
     bw, by = 210, y + 44
     s.append(f'<rect x="{x:.1f}" y="{by:.1f}" width="{bw * sp["share"]:.1f}" height="8" '
              f'fill="{species_wash(sp["rank"])}" filter="url(#watercolour)"/>')
@@ -614,9 +590,8 @@ def species_block(sp, x, y):
     s.append(facts([("alive", f"{sp['count']} of {sp['pop']} · {sp['share']:.0%}"),
                     ("rank", f"{sp['rank']} of {sp['n_species']} species"),
                     ("generation", f"{sp['gen']} (median)"),
-                    *([("diet", measured)] if measured else []),
-                    *([("ancestor", f"#{sp['ancestor']} · tick {sp['born']:,}")]
-                      if sp.get("ancestor") is not None else []),
+                    ("diet", measured),
+                    ("ancestor", f"#{sp['ancestor']} · tick {sp['born']:,}"),
                     ("specimen", "its typical member")], x, by + 34))
     return "\n".join(s)
 
@@ -899,7 +874,7 @@ def tree_page(t, info, L):
     s = sheet(W, H)
     s.append(habitat_panel(info, PAD, PAD))
     roots, nodes, bands = t["roots"], t["nodes"], t["bands"]
-    extinct = [r for r in bands["rows"] if r["kind"] == "extinct"] if bands else []
+    extinct = [r for r in bands["rows"] if r["kind"] == "extinct"]
     letter = {id(r): "ABCDEFGHJK"[i] for i, r in enumerate(extinct)}
 
     # the run in figures, opposite the label
@@ -907,10 +882,9 @@ def tree_page(t, info, L):
             ("founders", f"{len(roots)}"),
             ("births", f"{t['births']:,}"),
             ("alive at end", f"{t['n_leaves']:,}")]
-    if bands:
-        total = sum(r["counts"] for r in bands["rows"])
-        i = int(total.argmax())
-        rows.append(("most alive", f"{int(total[i]):,} at tick {int(bands['ticks'][i]):,}"))
+    total = sum(r["counts"] for r in bands["rows"])
+    i = int(total.argmax())
+    rows.append(("most alive", f"{int(total[i]):,} at tick {int(bands['ticks'][i]):,}"))
     if t["mrca"]:
         rows.append(("common ancestor", f"tick {t['mrca'][0]:,}"))
     if info.get("cut") is not None:
@@ -1014,70 +988,64 @@ def tree_page(t, info, L):
                   "◇ marks where an extinct line split off", 10.5, FADED, "middle", SERIF, "italic"))
 
     # ---- right: everyone alive at each tick, stacked by line
-    if not bands:
-        s.append(text((px0 + px1) / 2, (top + bottom) / 2, "deaths weren't recorded in this run,", 13, FADED,
-                      "middle", HAND, "italic"))
-        s.append(text((px0 + px1) / 2, (top + bottom) / 2 + 18, "so it can't be counted", 13, FADED, "middle",
-                      HAND, "italic"))
-    else:
-        ts, total = bands["ticks"], sum(r["counts"] for r in bands["rows"])
-        # the round step whose last tick sits closest above the peak, with 4 to 8 ticks
-        xstep = min({nice_step(total.max(), k) for k in range(4, 9)},
-                    key=lambda st: (np.ceil(total.max() / st) * st, -st))
-        xmax = np.ceil(total.max() / xstep) * xstep
-        scale = (px1 - px0) / xmax
-        ticks = np.arange(0, xmax + xstep / 2, xstep)
-        ys = [ty(k) for k in ts]
-        base = np.zeros(len(ts))
-        legend = []
-        s.append(f'<g stroke="{RULE}" stroke-width="0.6" stroke-dasharray="1 3">')   # gridlines, on the paper
-        s += [f'<line x1="{px0 + v * scale:.1f}" y1="{top:.1f}" x2="{px0 + v * scale:.1f}" y2="{bottom:.1f}"/>'
-              for v in ticks[1:]]
-        s.append("</g>")
-        for r in bands["rows"]:
-            c = r["counts"]
-            if r["kind"] == "stock":
-                fill, stroke, lab = STOCK, INK, "common stock"
-            elif r["kind"] == "species":
-                fill = species_wash(r["species"]) if r["species"] else OTHERS
-                stroke = species_ink(r["species"]) if r["species"] else FADED
-                lab = f"species {r['species']}" if r["species"] else "others"
-            elif r["kind"] == "extinct":
-                i = extinct.index(r)
-                fill, stroke, lab = EXTINCT[i % len(EXTINCT)], FADED, None
-            else:
-                fill, stroke, lab = LOST, FADED, f"{r['lines']:,} newcomer lines that died out"
-            if lab:
-                legend.append((fill, lab))
-            left_, right_ = base, base + c
-            pts = ([f"{px0 + a * scale:.1f},{y:.1f}" for a, y in zip(left_, ys)]
-                   + [f"{px0 + a * scale:.1f},{y:.1f}" for a, y in zip(right_[::-1], ys[::-1])])
-            s.append(f'<polygon points="{" ".join(pts)}" fill="{fill}" stroke="{stroke}" stroke-width="0.5" '
-                     f'stroke-opacity="0.6" stroke-linejoin="round"/>')
-            if r["kind"] == "extinct":           # its letter at its widest, if there's room
-                j = int(c.argmax())
-                if c[j] * scale >= 12:
-                    s.append(text(px0 + (left_[j] + c[j] / 2) * scale, ys[j] + 4, letter[id(r)], 11, INK,
-                                  "middle", SERIF, "italic"))
-            base = right_
-        if extinct:
-            legend.append((EXTINCT[0], f"lines that died out ({', '.join(letter[id(r)] for r in extinct)})"))
-        # the same gridlines faintly over the bands, then the axis: swimmers alive
-        s.append(f'<g stroke="{INK}" stroke-width="0.6" stroke-opacity="0.3" stroke-dasharray="1 3">')
-        s += [f'<line x1="{px0 + v * scale:.1f}" y1="{top:.1f}" x2="{px0 + v * scale:.1f}" y2="{bottom:.1f}"/>'
-              for v in ticks[1:]]
-        s.append("</g>")
-        s.append(f'<g stroke="{INK}" stroke-width="0.8"><line x1="{px0:.1f}" y1="{bottom:.1f}" x2="{px1:.1f}" '
-                 f'y2="{bottom:.1f}"/>')
-        s += [f'<line x1="{px0 + v * scale:.1f}" y1="{bottom:.1f}" x2="{px0 + v * scale:.1f}" y2="{bottom + 4:.1f}"/>'
-              for v in ticks]
-        s.append("</g>")
-        s += [text(px0 + v * scale, bottom + 15, f"{v:,.0f}", 9.5, FADED, "middle", SERIF) for v in ticks]
-        s.append(text((px0 + px1) / 2, bottom + 29, "swimmers alive", 10.5, FADED, "middle", SERIF, "italic"))
-        g, nl = legend_row(legend, px0, px1, ly + 46)
-        s.append(g)
-        s.append(text((px0 + px1) / 2, ly + 46 + nl * 18 + 8, "a band is a line and its relatives that died out; "
-                      "width is the number alive", 10.5, FADED, "middle", SERIF, "italic"))
+    ts, total = bands["ticks"], sum(r["counts"] for r in bands["rows"])
+    # the round step whose last tick sits closest above the peak, with 4 to 8 ticks
+    xstep = min({nice_step(total.max(), k) for k in range(4, 9)},
+                key=lambda st: (np.ceil(total.max() / st) * st, -st))
+    xmax = np.ceil(total.max() / xstep) * xstep
+    scale = (px1 - px0) / xmax
+    ticks = np.arange(0, xmax + xstep / 2, xstep)
+    ys = [ty(k) for k in ts]
+    base = np.zeros(len(ts))
+    legend = []
+    s.append(f'<g stroke="{RULE}" stroke-width="0.6" stroke-dasharray="1 3">')   # gridlines, on the paper
+    s += [f'<line x1="{px0 + v * scale:.1f}" y1="{top:.1f}" x2="{px0 + v * scale:.1f}" y2="{bottom:.1f}"/>'
+          for v in ticks[1:]]
+    s.append("</g>")
+    for r in bands["rows"]:
+        c = r["counts"]
+        if r["kind"] == "stock":
+            fill, stroke, lab = STOCK, INK, "common stock"
+        elif r["kind"] == "species":
+            fill = species_wash(r["species"]) if r["species"] else OTHERS
+            stroke = species_ink(r["species"]) if r["species"] else FADED
+            lab = f"species {r['species']}" if r["species"] else "others"
+        elif r["kind"] == "extinct":
+            i = extinct.index(r)
+            fill, stroke, lab = EXTINCT[i % len(EXTINCT)], FADED, None
+        else:
+            fill, stroke, lab = LOST, FADED, f"{r['lines']:,} newcomer lines that died out"
+        if lab:
+            legend.append((fill, lab))
+        left_, right_ = base, base + c
+        pts = ([f"{px0 + a * scale:.1f},{y:.1f}" for a, y in zip(left_, ys)]
+               + [f"{px0 + a * scale:.1f},{y:.1f}" for a, y in zip(right_[::-1], ys[::-1])])
+        s.append(f'<polygon points="{" ".join(pts)}" fill="{fill}" stroke="{stroke}" stroke-width="0.5" '
+                 f'stroke-opacity="0.6" stroke-linejoin="round"/>')
+        if r["kind"] == "extinct":           # its letter at its widest, if there's room
+            j = int(c.argmax())
+            if c[j] * scale >= 12:
+                s.append(text(px0 + (left_[j] + c[j] / 2) * scale, ys[j] + 4, letter[id(r)], 11, INK,
+                              "middle", SERIF, "italic"))
+        base = right_
+    if extinct:
+        legend.append((EXTINCT[0], f"lines that died out ({', '.join(letter[id(r)] for r in extinct)})"))
+    # the same gridlines faintly over the bands, then the axis: swimmers alive
+    s.append(f'<g stroke="{INK}" stroke-width="0.6" stroke-opacity="0.3" stroke-dasharray="1 3">')
+    s += [f'<line x1="{px0 + v * scale:.1f}" y1="{top:.1f}" x2="{px0 + v * scale:.1f}" y2="{bottom:.1f}"/>'
+          for v in ticks[1:]]
+    s.append("</g>")
+    s.append(f'<g stroke="{INK}" stroke-width="0.8"><line x1="{px0:.1f}" y1="{bottom:.1f}" x2="{px1:.1f}" '
+             f'y2="{bottom:.1f}"/>')
+    s += [f'<line x1="{px0 + v * scale:.1f}" y1="{bottom:.1f}" x2="{px0 + v * scale:.1f}" y2="{bottom + 4:.1f}"/>'
+          for v in ticks]
+    s.append("</g>")
+    s += [text(px0 + v * scale, bottom + 15, f"{v:,.0f}", 9.5, FADED, "middle", SERIF) for v in ticks]
+    s.append(text((px0 + px1) / 2, bottom + 29, "swimmers alive", 10.5, FADED, "middle", SERIF, "italic"))
+    g, nl = legend_row(legend, px0, px1, ly + 46)
+    s.append(g)
+    s.append(text((px0 + px1) / 2, ly + 46 + nl * 18 + 8, "a band is a line and its relatives that died out; "
+                  "width is the number alive", 10.5, FADED, "middle", SERIF, "italic"))
     s.append("</g></svg>")
     return "\n".join(s)
 
@@ -1103,30 +1071,24 @@ def main():
             continue
         d = np.load(path)
         saved = json.loads(str(d["config"]))         # as run, before loading changed anything
-        tick = int(d["tick"]) if "tick" in d.files else None
-        logged = "lineage" in d.files
-        cut, found, pop = species_by_ancestry(eco, a.species_cut) if logged else species_by_wiring(eco)
-        run = eco.name                               # older saves: the file's name
+        tick, run = int(d["tick"]), eco.name
+        cut, found, pop = species_by_ancestry(eco, a.species_cut)
         for k, f in enumerate(found[:a.per_run]):
-            specs.append(describe(eco, f, pop, run, k + 1, saved, tick, len(found),
-                                  d["gained"] if "gained" in d.files else None))
-        if logged:
-            shown = found[:max(a.per_run, len(SPECIES_INK))]     # coloured on the lineages page
-            species_of = {int(eco.uid[m]): k + 1 for k, f in enumerate(shown) for m in f["members"]}
-            t = family_tree(eco.lineage(), eco.uid[np.flatnonzero(eco.world.alive)], eco.world.tick, species_of)
-            rows, changed = habitat(saved, tick, run)
-            extinct = [r for r in (t["bands"] or {"rows": []})["rows"] if r["kind"] == "extinct"]
-            if extinct and specs:
-                i = max(range(len(extinct)), key=lambda i: extinct[i]["peak"])
-                fossils.append(describe_fossil(eco, extinct[i], "ABCDEFGHJK"[i], specs[-1]))
-            preds = saved.get("predation", {}).get("enabled", False)
-            trees.append((run, t, dict(rows=rows, changed=changed, now=eco.world.tick,
-                                       title="Open feeding" if preds else "Plankton only",
-                                       ratio=from_dict(saved).predation.size_ratio, cut=cut,
-                                       n_species=len(found),
-                                       colours={k + 1: species_ink(k + 1) for k in range(len(shown))})))
-        else:
-            print(f"{path}: no birth log (saved before lineage was recorded), so no lineages page")
+            specs.append(describe(eco, f, pop, run, k + 1, saved, tick, len(found), d["gained"]))
+        shown = found[:max(a.per_run, len(SPECIES_INK))]     # coloured on the lineages page
+        species_of = {int(eco.uid[m]): k + 1 for k, f in enumerate(shown) for m in f["members"]}
+        t = family_tree(eco.lineage(), eco.uid[np.flatnonzero(eco.world.alive)], eco.world.tick, species_of)
+        rows, changed = habitat(saved, tick, run)
+        extinct = [r for r in t["bands"]["rows"] if r["kind"] == "extinct"]
+        if extinct and specs:
+            i = max(range(len(extinct)), key=lambda i: extinct[i]["peak"])
+            fossils.append(describe_fossil(eco, extinct[i], "ABCDEFGHJK"[i], specs[-1]))
+        preds = saved.get("predation", {}).get("enabled", False)
+        trees.append((run, t, dict(rows=rows, changed=changed, now=eco.world.tick,
+                                   title="Open feeding" if preds else "Plankton only",
+                                   ratio=from_dict(saved).predation.size_ratio, cut=cut,
+                                   n_species=len(found),
+                                   colours={k + 1: species_ink(k + 1) for k in range(len(shown))})))
     if not specs:
         raise SystemExit("no living swimmers in those runs")
     out = Path(a.out_dir)

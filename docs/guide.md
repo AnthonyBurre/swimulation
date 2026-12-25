@@ -12,7 +12,7 @@ written the way `sim.run --set` takes it. Opposite it is the species: its share
 of the population, its rank, its median generation and its diet: herbivore, omnivore or carnivore, by the
 share of its members' lifetime energy that came from prey (under 20%, between,
 over 80%). Below that are its nervous
-system (retina grids and named body senses along the top, hidden neurons,
+system (the retina grid and named body senses along the top, hidden neurons,
 motors; sepia connections excite, indigo inhibit) with a key straight
 underneath, and then its body, with notes on its eye, fat store and mass, over a scale
 bar in world units that is the same on every card.
@@ -27,8 +27,7 @@ ancestor's id and birth tick. The cut is measured on each run's own tree
 because runs breed at very different speeds. A run whose tree has a few deep
 splits gives a few large species. One that kept branching evenly gives many
 small ones. The card draws the species' typical member, the one whose wiring
-is nearest all the others'. Runs saved before the birth log fall back to
-grouping by alike wiring.
+is nearest all the others'.
 
 Runs also keep a birth log (every swimmer's parent, birth and death), so each
 run gets a lineages page, `<run>-lineages.svg`, to lead its species cards. It is
@@ -38,8 +37,7 @@ run started with and coloured by species to match the cards. On the right, the
 whole population at each tick, stacked by line: each species with the relatives
 that died out along the way, the stock they share, the largest lines that died
 out (lettered, and marked on the tree where they split off), and the
-newcomers whose whole line died out. Runs saved before the birth log existed get cards but no
-lineages page; runs saved before deaths were logged get the ancestry only.
+newcomers whose whole line died out.
 The page carries a short glossary: newcomer, founder, line, species, common
 stock, extinct line.
 
@@ -56,10 +54,8 @@ stock, extinct line.
   header moves it to the other side, and ↺ resets the layout. The arrangement
   is remembered in your browser. Clicking a swimmer opens the Swimmer panel.
 - **Swimmer panel:** the selected swimmer's stats and its live network.
-  - Inputs are drawn as two "retinas" (closeness, and size: orange for
-    something bigger than the swimmer, blue for something smaller), each a
-    grid of sensors (bottom row looks down, left column looks left), plus five
-    body senses. The stats above show the swimmer's eye: its field of view and
+  - The eye is drawn as a "retina" of shadows, a grid of sensors (bottom
+    row looks down, left column looks left), plus five body senses. The stats above show the swimmer's eye: its field of view and
     how far it sees.
   - Then come the hidden neurons (curved arcs are recurrent connections) and
     the three motors.
@@ -104,40 +100,47 @@ condition. If you stop it, the same command carries on, starting any unfinished 
 again. Seeds change the swimmers' random draws but not the world layout, which has
 its own setting, `world.seed`.
 
-## A changing world
+## How much the world can feed
 
-By default the world keeps the same rhythm all run long. Four kinds of setting
-change that. All are off by default and can be changed live:
+Plankton regrowth (`world.food_regrow`, 0.002 by default) sets how many swimmers the world can
+feed. That number grows as they evolve to live on less. In four default worlds, 150,000 ticks
+ended with 73, 196, 312 and 314 swimmers on plankton only, and 67 to 92 with open feeding. Once a
+world is at the limit (`ecology.capacity`), births wait for deaths. To feed fewer swimmers, lower
+regrowth rather than the energy per plankton (`world.food_energy`), which leaves newcomers too
+little to get started on.
 
-- **Seasons** (`world.season_strength`, `world.season_length`): plankton regrowth
-  rises and falls over a year.
-- **Living plankton** (`world.food_growth=living`): new plankton grows beside the
-  plankton already there, until the water around it is crowded. Grazed water thins
-  out and refills from its edges, so what the swimmers eat now decides where the food
-  will be. A few arrive from outside, so it can recover from being grazed out.
-- **Food value by depth** (`world.food_gradient`, `world.food_swap`): plankton is
-  worth more near the surface and less near the bottom, and the two can trade places
-  over time. Swimmers sense their altitude but can't see what plankton is worth, so
-  the only sign is how much energy a meal brings. The viewer draws richer plankton
-  bigger.
-- **Daily rhythm** (`world.day_rise`, `world.day_length`, `world.day_sinking`,
-  `world.day_rising`): all plankton rises and sinks together once a day, and is worth
-  2× the usual energy on its way down and 0.5× on its way up. At any one moment
-  sinking and rising plankton look the same, so a swimmer has to notice how things
-  change over time to tell which it is. Set `world.day_rise=0.6` to try it.
+## The world
 
-```bash
-uv run python -m sim.server --set world.food_gradient=0.6 --set world.food_swap=6000
-```
+- **Daylight** (`world.day_length`): light limits sight. It is brightest at noon, fades with
+  depth, and is the same at dawn and dusk; at midnight only moonlight is left, and swimmers see
+  about a third as far near the surface and an eighth as far at the bottom. Nothing tells them
+  how bright it is.
+- **Two kinds of plankton** (`world.animal_share`): 30% of the plankton is animals, like
+  copepods, and the rest algae. An animal is bigger and holds twice an alga's energy. The viewer
+  draws algae green and animals orange, and richer plankton bigger.
+- **Daily rise and fall** (`world.day_rise`): the two kinds go opposite ways, as in real water.
+  Algae store energy in the light and sink, so they are high at noon and richest at dusk; animals
+  hide in the depths by day and feed at the surface by night, so they are high at midnight and
+  richest at dawn. `world.day_sinking` and `world.day_rising` set what each is worth at its richest
+  and leanest; 1.6 and 0.4 keep the average at the energy per plankton. Set `world.day_rise=0` for
+  plankton that stays put and is worth the same all day.
+- **The bloom** (`world.food_patches`, `world.patch_fraction`): half of new plankton appears in
+  one rich spot, and the rest anywhere.
+- **Living plankton** (`world.food_growth=living`, off by default): new plankton grows beside the
+  plankton already there, until the water around it is crowded. Grazed water thins out and
+  refills from its edges, so what the swimmers eat now decides where the food will be. A few
+  arrive from outside, so it can recover from being grazed out. It has no blooms.
+- **Open feeding** (`predation.enabled`, off by default): swimmers can also eat others they
+  outweigh 1.3 to 1.
 
 ## How a swimmer works
 
 | stage | module | what happens each tick |
 |---|---|---|
-| senses | `sim/senses.py` | 7×3 grid of vision cones × 2 channels about the nearest thing in each cone: closeness (0–1) and size relative to me (−1 much smaller … 0 my size … +1 much bigger). Plankton reads as tiny; rocks, walls, floor and surface read as +1. Nothing labels food or swimmers: what each size means is up to evolution. Plus 5 body senses (energy, speed, pitch, altitude, climb) = 47 inputs. An inherited eye gene sets the field of view, cone width and sight range |
-| brain | `sim/brain.py` | `hidden = act(inputs·W_ih + prev_hidden·W_hh + b)`, `motors = tanh(hidden·W_ho + inputs·W_io + b)`. Optional Oja plasticity rewires `W_ih` (and optionally `W_hh`) during life |
-| body | `sim/world.py` | thrust accelerates along the facing direction (less for heavier bodies), yaw/pitch turn; drag pulls velocity toward the local current; eating plankton (and, with open feeding, swimmers you outweigh 1.3 to 1), metabolism ∝ mass^0.75, collisions, starvation |
-| life cycle | `sim/ecology.py` | brain upkeep cost, death by old age, reproduction with mutation, random newcomers if the population drops too low |
+| senses | `sim/senses.py` | 7×3 grid of vision cones, each reporting only how dark a shadow falls on it. The eye adapts to the light around it, so open water reads 0 by day and by night, and whatever is in view casts a shadow, fading with distance. Nothing gives distance, size or what a thing is. Plus 5 body senses (energy, speed, pitch, altitude, climb) = 26 inputs. An inherited eye gene sets the field of view, cone width and sight range |
+| brain | `sim/brain.py` | `hidden = tanh(inputs·W_ih + prev_hidden·W_hh + b)`, `motors = tanh(hidden·W_ho + inputs·W_io + b)`. Optional Oja plasticity rewires `W_ih` (and optionally `W_hh`) during life |
+| body | `sim/world.py` | thrust accelerates along the facing direction (less for heavier bodies); a silent or inhibited thrust motor means drifting, yaw/pitch turn with some momentum, and swimming and turning both cost energy (effort squared); drag pulls velocity toward the local current; eating plankton (and, with open feeding, swimmers you outweigh 1.3 to 1), metabolism and swim cost ∝ mass (`body.metabolic_exp`), collisions, starvation |
+| life cycle | `sim/ecology.py` | the cost of thinking, death by old age, reproduction with mutation, random newcomers if the population drops too low |
 
 **Genomes** (`sim/genome.py`) describe a network with up to `max_hidden` hidden
 neurons. Masks record which neurons and which connections exist. Mutation
@@ -145,6 +148,8 @@ perturbs weights and can add or remove connections and hidden neurons
 (NEAT-like, but with a fixed upper size so the population stays vectorized).
 Random newcomers start with anywhere from 0 to 20 hidden neurons
 (`brain.init_hidden_min`, `brain.init_hidden`), so the world picks the starting brain size.
+They also start with an urge to swim (`brain.swim_urge`), a resting level on the thrust motor
+that evolution can keep, strengthen or turn into drifting.
 What a brain learns during its life via plasticity is not inherited. One more
 gene sets **energy capacity** (fat storage), and an **eye** gene works like a
 lens's focal length: it scales the field of view and cone width together, so an
@@ -153,24 +158,20 @@ view that reaches farther). Mass = lean body + fat storage +
 hidden neurons, relative to a standard newcomer; size, metabolism, speed and
 who can eat whom all follow from it.
 
-**Cost of thinking.** By default a brain costs energy per hidden neuron. It can cost energy
-per firing instead (`ecology.fire_cost`): each time a swimmer thinks, every sensory, hidden
-and motor neuron that fires costs the same amount. Sensory neurons that report nothing or
-connect to nothing are free. With `brain.think_max` above 1, how often a swimmer thinks is
-inherited too; between thoughts it keeps swimming the way it last decided to.
-
-```bash
-uv run python -m sim.server --set ecology.neuron_cost=0 --set ecology.fire_cost=0.003 --set brain.think_max=16
-```
+**Cost of thinking.** Each time a swimmer thinks, every sensory, hidden and motor neuron that
+fires costs the same amount of energy (`ecology.fire_cost`). Sensory neurons that report nothing
+or connect to nothing are free, and hidden neurons also add weight. How often a swimmer thinks is
+inherited, from every tick to once in 16 (`brain.think_max`); between thoughts it keeps swimming
+the way it last decided to.
 
 ## Layout
 
 ```
 sim/config.py    every setting, grouped (world, body, predation, senses, brain, mutation, ecology); drives the settings UI
 sim/world.py     physical world: water, seafloor, boulders, currents, plankton, bodies
-sim/senses.py    perception: vision cones (closeness + size, eye gene) + body senses -> inputs
+sim/senses.py    perception: vision cones (shadows, eye gene) + body senses -> inputs
 sim/genome.py    genotypes: masked weights, random creation, inheritance, structural mutation
-sim/brain.py     phenotypes: running networks, activations, plasticity, inspection
+sim/brain.py     phenotypes: running networks, plasticity, inspection
 sim/ecology.py   open-ended life cycle tying it together; stats; save/load
 sim/server.py    stdlib HTTP + Server-Sent Events; sim runs in its own thread
 sim/run.py       headless CLI
@@ -189,10 +190,11 @@ automatically. Mark it `live=True` only if the code reads it every tick.
 ## Bigger runs
 
 - **Population / world:** `ecology.capacity`, `world.size`, `world.depth`,
-  `world.n_food`. Sensing costs O(swimmers × sensors × objects), so ticks slow
-  down as the population grows.
-- **Bigger brains:** `brain.max_hidden` sets the ceiling; `ecology.neuron_cost`
-  and `connection_cost` decide whether evolution actually uses it.
+  `world.n_food`. Vision takes most of the time. It checks the distance from every
+  swimmer to everything else, then works out sensor cones only for what is in
+  sight, so crowded water and long sight ranges are what slow it down.
+- **Bigger brains:** `brain.max_hidden` sets the ceiling; `ecology.fire_cost`
+  and `body.neuron_mass` help decide whether evolution uses it.
 - **Sharper senses:** more `senses.rays_h` / `rays_v` with a narrower `cone_deg`.
   The eye gene already lets evolution trade field of view against reach;
   `senses.eye_min` / `eye_max` bound it and `senses.zoom_range_exp` sets how

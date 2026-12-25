@@ -29,7 +29,7 @@ class WorldConfig:
     terrain_res: int = 64
     n_obstacles: int = knob(14, "Boulders", lo=0, hi=60, step=1,
                             help="Number of spherical rocks resting on the seafloor. Swimmers bounce off them "
-                                 "and see them as bigger than anything alive")
+                                 "and see them as shadows")
     drag: float = knob(0.12, "Water drag", lo=0.02, hi=0.5, step=0.01, live=True,
                        help="Fraction of velocity (relative to the water) lost per tick. Higher drag means "
                             "slower top speed and quicker stops")
@@ -42,20 +42,56 @@ class WorldConfig:
                                 help="Typical diameter of a current eddy. Small = choppy, large = broad flows")
     current_drift: float = knob(0.0004, "Eddy drift speed", lo=0, hi=0.01, step=0.0001, live=True,
                                 help="How fast the current pattern itself changes over time. 0 freezes it")
-    n_food: int = knob(400, "Plankton slots", lo=10, hi=3000, step=10,
+    n_food: int = knob(1600, "Plankton slots", lo=10, hi=3000, step=10,
                        help="Maximum number of plankton that can exist at once")
-    food_regrow: float = knob(0.006, "Plankton regrowth", lo=0, hi=0.1, step=0.001, live=True,
+    food_regrow: float = knob(0.002, "Plankton regrowth", lo=0, hi=0.1, step=0.001, live=True,
                               help="Per-tick chance an eaten plankton reappears. Together with energy per "
                                    "plankton this sets how many swimmers the world can feed")
-    food_patches: int = knob(6, "Plankton blooms", lo=0, hi=30, step=1,
+    food_growth: str = knob("fixed", "Plankton supply", choices=["fixed", "living"], live=True,
+                            help="fixed: eaten plankton reappears at a set rate, in the blooms or anywhere, however "
+                                 "hard the water was grazed. living: plankton grows from the plankton around it, so "
+                                 "grazed patches thin out and ungrazed ones spread")
+    food_bud: float = knob(0.1, "Living: growth rate", lo=0, hi=0.2, step=0.002, live=True,
+                           help="Per-tick chance that a plankton with room around it produces another. "
+                                "Only used when plankton supply is living")
+    food_bud_spread: float = knob(6.0, "Living: spread", lo=0.5, hi=30, step=0.5, live=True,
+                                  help="How far from its parent new plankton lands. Small = dense patches that "
+                                       "creep; large = thin, even cover. Only used when plankton supply is living")
+    food_crowd: int = knob(4, "Living: crowding limit", lo=1, hi=100, step=1, live=True,
+                           help="A plankton with this many others within 20 units stops producing more. "
+                                "Only used when plankton supply is living")
+    food_arrivals: float = knob(0.05, "Living: arrivals from outside", lo=0, hi=5, step=0.01, live=True,
+                                help="New plankton drifting in anywhere, per tick on average. Lets it recover after "
+                                     "being grazed out. Only used when plankton supply is living")
+    crowd_radius: float = 20.0
+    food_patches: int = knob(1, "Plankton blooms", lo=0, hi=30, step=1,
                              help="Number of bloom centres where plankton regrows. 0 spreads it evenly")
     patch_spread: float = knob(5.0, "Bloom spread", lo=1, hi=30, step=0.5,
                                help="Radius of each bloom. Small = tight, rich clumps worth searching for")
-    patch_fraction: float = knob(0.3, "Fraction in blooms", lo=0, hi=1, step=0.05, live=True,
+    patch_fraction: float = knob(0.5, "Fraction in blooms", lo=0, hi=1, step=0.05, live=True,
                                  help="Share of regrowing plankton that appears in blooms; the rest appears "
                                       "anywhere in the water")
-    food_energy: float = knob(80.0, "Energy per plankton", lo=1, hi=200, step=1, live=True,
+    food_energy: float = knob(20.0, "Energy per plankton", lo=1, hi=200, step=1, live=True,
                               help="Energy a swimmer gains from eating one plankton")
+    animal_share: float = knob(0.3, "Animal plankton share", lo=0, hi=1, step=0.05,
+                               help="Share of the plankton that is animals, like copepods; the rest is algae. An "
+                                    "animal is bigger and holds twice an alga's energy, with the average kept at the "
+                                    "energy per plankton")
+    day_rise: float = knob(0.6, "Daily rise and fall", lo=0, hi=0.95, step=0.05, live=True,
+                           help="Plankton rises and sinks once a day: algae are high at noon, animals at midnight. "
+                                "This is how far plankton in mid-water travels, as a fraction of the depth; plankton "
+                                "near the surface or the bottom moves less. 0: it stays put, and its energy doesn't "
+                                "change with the time of day")
+    day_length: int = knob(1000, "Day length (ticks)", lo=100, hi=20000, step=100, live=True,
+                           help="Ticks for the light to come and go once, and for plankton to rise and sink")
+    day_sinking: float = knob(1.6, "Energy at its richest (×)", lo=0, hi=5, step=0.1, live=True,
+                              help="What plankton is worth at its best time of day, as a multiple of its usual "
+                                   "energy: dusk for algae, which store energy all day, and dawn for animals, which "
+                                   "feed all night. Swimmers can't see this directly. Only matters when daily rise "
+                                   "and fall is above 0")
+    day_rising: float = knob(0.4, "Energy at its leanest (×)", lo=0, hi=5, step=0.1, live=True,
+                             help="What plankton is worth at its worst time of day: dawn for algae, dusk for "
+                                  "animals. Only matters when daily rise and fall is above 0")
     food_radius: float = 0.6
     eat_reach: float = knob(2.0, "Mouth reach", lo=0.5, hi=6, step=0.1, live=True,
                             help="How close a plankton must be to the swimmer's centre to be eaten. "
@@ -63,6 +99,10 @@ class WorldConfig:
     agent_radius: float = 0.9
     max_turn: float = knob(0.25, "Max turn rate (rad/tick)", lo=0.02, hi=1, step=0.01, live=True,
                            help="Fastest a swimmer can turn (yaw) or tilt (pitch) when the motor is at full output")
+    turn_drag: float = knob(0.4, "Turning drag", lo=0.05, hi=1, step=0.05, live=True,
+                            help="How quickly the water brings a turn to the rate the motors ask for, and stops it "
+                                 "when they stop: the share of the difference made up each tick. 1: at once. For a "
+                                 "sphere, water stops a spin about 3.3 times faster than a glide, hence 0.4")
     max_pitch: float = 1.3
     start_energy: float = knob(100.0, "Energy of random newcomers", lo=10, hi=500, step=5, live=True,
                                help="Starting energy for swimmers created from scratch (the initial population "
@@ -76,6 +116,10 @@ class WorldConfig:
     move_cost: float = knob(0.15, "Swim cost (x thrust²)", lo=0, hi=2, step=0.01, live=True,
                             help="Extra energy per tick for swimming, multiplied by thrust squared. "
                                  "Makes sprinting expensive")
+    turn_cost: float = knob(0.04, "Turn cost (x turn effort²)", lo=0, hi=2, step=0.01, live=True,
+                            help="Extra energy per tick for turning, multiplied by the turning motor's output "
+                                 "squared, for yaw and pitch each. 0.04 is what water drag on a turning sphere of "
+                                 "the swimmer's size comes to, next to a swim cost of 0.15")
 
 
 @dataclass
@@ -92,9 +136,10 @@ class BodyConfig:
                           help="Lower limit for the evolving energy-capacity gene")
     cap_max: float = knob(1500.0, "Largest energy capacity", lo=50, hi=5000, step=50, live=True,
                           help="Upper limit for the evolving energy-capacity gene")
-    metabolic_exp: float = knob(0.75, "Metabolism scaling exponent", lo=0, hi=1.5, step=0.05, live=True,
-                                help="Metabolism and swim cost scale with (relative mass) ^ this. 0.75 is the "
-                                     "usual biological rule (Kleiber's law); 0 makes size free")
+    metabolic_exp: float = knob(1.0, "Metabolism scaling exponent", lo=0, hi=1.5, step=0.05, live=True,
+                                help="Metabolism and swim cost scale with (relative mass) ^ this. 1: twice the "
+                                     "mass burns twice the energy. 0.75 is the usual biological rule (Kleiber's "
+                                     "law), which is kinder to large bodies; 0 makes size free")
     accel_exp: float = knob(0.33, "Acceleration penalty exponent", lo=0, hi=1, step=0.01, live=True,
                             help="Thrust acceleration (and so top speed) scales with (relative mass) ^ -this. "
                                  "Bigger bodies are slower")
@@ -123,12 +168,12 @@ class PredationConfig:
 
 @dataclass
 class SensorConfig:
-    """What each swimmer can perceive. Each sensor cone reports two things about the nearest thing
-    inside it: how close it is and how big it is compared with the viewer. The field of view, cone
-    width and sight range below are for an eye gene of 1 (every random newcomer); each swimmer's
-    inherited eye gene scales them."""
+    """What each swimmer can perceive. Each sensor cone reports only how much darker it is than open
+    water, because of things in view; distance and size are left for the brain to work out. Sight
+    shortens in dim light. The field of view, cone width and sight range below are for an eye gene
+    of 1 (every random newcomer); each swimmer's inherited eye gene scales them."""
     rays_h: int = knob(7, "Sensors across", lo=1, hi=25, step=1,
-                       help="Columns in the vision grid. Each sensor adds 2 inputs (closeness, size)")
+                       help="Columns in the vision grid. Each sensor adds 1 input")
     rays_v: int = knob(3, "Sensors up/down", lo=1, hi=11, step=1,
                        help="Rows in the vision grid. 1 gives a single horizontal band")
     fov_h_deg: float = knob(140.0, "Horizontal field of view", lo=10, hi=360, step=5,
@@ -138,14 +183,11 @@ class SensorConfig:
                             help="Total down-to-up angle covered by the sensor grid, in degrees, for an eye "
                                  "gene of 1")
     ray_range: float = knob(25.0, "Sight range", lo=5, hi=100, step=1,
-                            help="Farthest distance a sensor can detect anything, for an eye gene of 1. "
-                                 "Closeness goes from 1 (touching) to 0 (at this range)")
+                            help="Farthest distance a sensor can detect anything in full light, for an eye "
+                                 "gene of 1. Shadows fade with distance, to 5% at this range")
     cone_deg: float = knob(22.0, "Sensor cone half-angle", lo=2, hi=60, step=1,
                            help="Each sensor sees objects within this angle of its axis, for an eye gene of 1. "
                                 "Wide cones overlap and leave no blind spots; narrow cones are more precise")
-    food_mass: float = knob(0.05, "Apparent mass of plankton", lo=0.001, hi=2, step=0.005, live=True,
-                            help="How heavy plankton looks on the size channel, relative to a standard swimmer. "
-                                 "Small values make it read as 'much smaller than me' to everyone")
     eye_min: float = knob(0.25, "Narrowest eye", lo=0.05, hi=1, step=0.05, live=True,
                           help="Lower limit of the eye gene: a telephoto eye with this fraction of the standard "
                                "field of view and cone width")
@@ -163,19 +205,25 @@ class BrainConfig:
     max_hidden: int = knob(32, "Max hidden neurons", lo=1, hi=128, step=1,
                            help="Upper bound on hidden neurons. Evolution can switch neurons on and off below it. "
                                 "Memory and compute grow with the square of this")
-    init_hidden: int = knob(20, "Initial hidden neurons", lo=0, hi=128, step=1,
-                            help="Active hidden neurons in random newcomers. Capped at the maximum")
+    init_hidden: int = knob(20, "Initial hidden neurons (most)", lo=0, hi=128, step=1,
+                            help="The most hidden neurons a random newcomer can have. Each gets a random number "
+                                 "between the fewest and this. Capped at the maximum")
+    init_hidden_min: int = knob(0, "Initial hidden neurons (fewest)", lo=0, hi=128, step=1,
+                                help="The fewest hidden neurons a random newcomer can have. Set it equal to the most "
+                                     "to give every newcomer the same number")
     init_density: float = knob(0.25, "Initial connection density", lo=0.01, hi=1, step=0.01,
                                help="Fraction of possible connections that exist in a random newcomer's brain")
     weight_scale: float = knob(1.0, "Initial weight scale", lo=0.1, hi=5, step=0.1,
                                help="Spread of random starting weights (scaled by each neuron's fan-in). "
                                     "Large values make newcomers twitchy and saturated")
-    activation: str = knob("tanh", "Hidden activation", choices=["tanh", "relu", "sigmoid"],
-                           help="Hidden-neuron nonlinearity. tanh: −1 to 1. relu: 0 to 6. sigmoid: 0 to 1. "
-                                "Motors always use tanh")
-    recurrent: bool = knob(True, "Recurrent hidden connections",
-                           help="Hidden neurons also see last tick's hidden state, which gives swimmers "
-                                "short-term memory")
+    swim_urge: float = knob(1.0, "Newcomers' urge to swim", lo=0, hi=3, step=0.1, live=True,
+                            help="Resting level of the thrust motor in random newcomers, which its inputs add to or "
+                                 "subtract from. 1 alone gives 76% power. It is inherited and mutates, so evolution "
+                                 "can turn it into drifting. 0: newcomers swim only when their senses drive them to")
+    think_max: int = knob(16, "Slowest thinking (ticks per thought)", lo=1, hi=100, step=1,
+                          help="Each swimmer inherits how many ticks pass between its thoughts, from 1 up to this. In "
+                               "between, it senses nothing new and keeps swimming the way it last decided to. "
+                               "1: everyone thinks every tick")
     direct_io: bool = knob(True, "Direct input→output connections",
                            help="Allow sensors to wire straight to motors, skipping the hidden layer. "
                                 "Makes simple reflexes easy to evolve")
@@ -204,7 +252,7 @@ class MutationConfig:
     add_neuron: float = knob(0.05, "Add neuron", lo=0, hi=1, step=0.01, live=True,
                              help="Chance per birth that a new hidden neuron is switched on, with a few random "
                                   "inputs and at least one motor output. Needs room below the maximum")
-    remove_neuron: float = knob(0.08, "Remove neuron", lo=0, hi=1, step=0.01, live=True,
+    remove_neuron: float = knob(0.05, "Remove neuron", lo=0, hi=1, step=0.01, live=True,
                                 help="Chance per birth that a hidden neuron is switched off along with all its "
                                      "connections")
     cap_sigma: float = knob(0.05, "Energy-capacity gene mutation", lo=0, hi=1, step=0.01, live=True,
@@ -213,6 +261,9 @@ class MutationConfig:
     eye_sigma: float = knob(0.05, "Eye gene mutation", lo=0, hi=1, step=0.01, live=True,
                             help="Size of the random change to the eye gene (field of view and cone width) "
                                  "each birth, as a fraction (0.05 = about ±5%)")
+    think_sigma: float = knob(0.1, "Thinking-rate gene mutation", lo=0, hi=1, step=0.01, live=True,
+                              help="Size of the random change to the ticks between thoughts each birth, as a "
+                                   "fraction (0.1 = about ±10%). Only matters when slowest thinking is above 1")
     eta_sigma: float = knob(0.2, "Learning-rate gene mutation", lo=0, hi=2, step=0.01, live=True,
                             help="Size of the random nudge to the plasticity learning-rate gene each birth. "
                                  "Only matters when plasticity is on")
@@ -238,12 +289,10 @@ class EcologyConfig:
                         help="Ticks a swimmer must live before it can reproduce")
     max_age: int = knob(6000, "Lifespan limit", lo=100, hi=100000, step=100, live=True,
                         help="Swimmers die of old age after this many ticks, keeping the population turning over")
-    neuron_cost: float = knob(0.01, "Energy per hidden neuron / tick", lo=0, hi=0.05, step=0.0005, live=True,
-                              help="Upkeep for each active hidden neuron. Higher values push evolution toward "
-                                   "smaller brains")
-    connection_cost: float = knob(0.00002, "Energy per connection / tick", lo=0, hi=0.002, step=0.00001, live=True,
-                                  help="Upkeep for each existing connection. Higher values push evolution toward "
-                                       "sparser wiring")
+    fire_cost: float = knob(0.001, "Energy per firing", lo=0, hi=0.05, step=0.0005, live=True,
+                            help="Each time a swimmer thinks, every sensory, hidden and motor neuron that fires "
+                                 "costs this much. Silent neurons are free, and so are sensory neurons with no "
+                                 "connections")
 
 
 @dataclass

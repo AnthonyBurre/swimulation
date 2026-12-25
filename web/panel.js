@@ -31,7 +31,7 @@ export function update(d) {
       + cell('mass', s.mass) + cell('kills', s.kills)
       + cell('plankton', s.food) + cell('depth', s.depth)
       + cell('speed', s.speed) + cell('offspring', s.offspring)
-      + cell('brain', `${s.neurons}n / ${s.connections}c`)
+      + cell('brain', `${s.neurons}n / ${s.connections}c`) + (s.interval > 1 ? cell('thinks every', `${s.interval} ticks`) : '')
       + cell('eye', `${s.eye_deg[0]}°×${s.eye_deg[1]}°`) + cell('sight', s.sight)
       + `<span class="k" style="grid-column:1/-1">${s.parent >= 0 ? `child of #${s.parent}` : 'random newcomer'}</span>`
     : 'Click a swimmer in the 3D view to inspect it.';

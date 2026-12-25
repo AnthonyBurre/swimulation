@@ -53,7 +53,7 @@ resize();
 // ---------------------------------------------------------------- world build
 let W = null;           // static world info from /init
 let worldGroup = null;
-let agentMesh, foodMesh, rayLines, ring, dropLine, nRays = 0;
+let agentMesh, foodMesh, animalMesh, rayLines, ring, dropLine, nRays = 0;
 let idMap = [];
 let loading = false;
 const dummy = new THREE.Object3D();
@@ -153,6 +153,11 @@ function buildWorld(w) {
   foodMesh.frustumCulled = false;
   foodMesh.count = 0;
   worldGroup.add(foodMesh);
+  animalMesh = new THREE.InstancedMesh(foodMesh.geometry,      // algae are green, animals orange
+    new THREE.MeshStandardMaterial({ color: 0xffb27d, emissive: 0xc4622b, emissiveIntensity: 1.0, roughness: 0.4 }), w.n_food);
+  animalMesh.frustumCulled = false;
+  animalMesh.count = 0;
+  worldGroup.add(animalMesh);
 
   const rg = new THREE.BufferGeometry();
   rg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(nRays * 6), 3));
@@ -209,16 +214,20 @@ function applyFrame(d) {
   agentMesh.instanceMatrix.needsUpdate = true;
   if (agentMesh.instanceColor) agentMesh.instanceColor.needsUpdate = true;
 
-  const F = d.food, nf = F.length / 3;
-  foodMesh.count = nf;
+  const F = d.food, nf = F.length / 3, na = d.animals;    // animal plankton comes first
+  animalMesh.count = na;
+  foodMesh.count = nf - na;
+  const day = d.light;                                    // nights are darker, but never too dark to watch
+  sun.intensity = 0.3 + 1.2 * day;
   dummy.rotation.set(0, 0, 0);
-  dummy.scale.set(1, 1, 1);
   for (let k = 0; k < nf; k++) {
+    // richer plankton is drawn bigger (by volume)
+    dummy.scale.setScalar(Math.cbrt(Math.max(d.food_value[k], 0.05)));
     dummy.position.set(F[k * 3], F[k * 3 + 1], F[k * 3 + 2]);
     dummy.updateMatrix();
-    foodMesh.setMatrixAt(k, dummy.matrix);
+    if (k < na) animalMesh.setMatrixAt(k, dummy.matrix); else foodMesh.setMatrixAt(k - na, dummy.matrix);
   }
-  foodMesh.instanceMatrix.needsUpdate = true;
+  foodMesh.instanceMatrix.needsUpdate = animalMesh.instanceMatrix.needsUpdate = true;
 
   updateSelection(d.sel, selPos);
   panel.update(d);

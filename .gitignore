@@ -2,3 +2,6 @@ runs/
 .venv/
 __pycache__/
 .DS_Store
+
+# private planning notes
+docs/ROADMAP.md

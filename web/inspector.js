@@ -1,7 +1,7 @@
 // Swimmer panel, brain view: live picture of the selected swimmer's network.
 //
 //   inputs (left)                 hidden neurons (middle)      motors (right)
-//   2 "retinas" (closeness, size), each a rays_h x rays_v grid of sensors
+//   the "retina" of shadows, a rays_h x rays_v grid of sensors
 //   (bottom row looks down, left column looks left) + 5 body senses.
 //
 // Edges are sparse [source, target, weight] lists from the server. In
@@ -11,7 +11,6 @@ import { $ } from './api.js';
 
 const cv = $('brainCanvas');
 const tip = $('brainTip');
-const CLOSE = [214, 226, 240];
 const POS = [245, 158, 63], NEG = [106, 168, 255];
 
 let W = null;          // static world info (sensor layout, motor names)
@@ -125,7 +124,7 @@ function draw() {
     }
   }
 
-  // input retinas
+  // input retina
   ctx.font = '11px system-ui';
   L.channels.forEach((name, c) => {
     const gr = g.grids[c];
@@ -134,14 +133,9 @@ function draw() {
     for (let k = 0; k < g.K; k++) {
       const v = brain.inputs[c * g.K + k];
       const [cx, cy] = g.inPos(c * g.K + k);
-      ctx.fillStyle = '#0f2231';
+      const s = Math.round(255 * (1 - clamp(v, 0, 1)));      // white: open water; black: all light blocked
+      ctx.fillStyle = `rgb(${s},${s},${s})`;
       ctx.fillRect(cx - g.cs / 2 + 0.5, cy - g.cs / 2 + 0.5, g.cs - 1, g.cs - 1);
-      const signed = name === 'size';         // + bigger than me (orange), - smaller (blue)
-      if (signed ? v !== 0 : v > 0) {
-        const col = signed ? (v > 0 ? POS : NEG) : CLOSE;
-        ctx.fillStyle = rgba(col, 0.15 + 0.85 * Math.abs(v));
-        ctx.fillRect(cx - g.cs / 2 + 0.5, cy - g.cs / 2 + 0.5, g.cs - 1, g.cs - 1);
-      }
     }
   });
   ctx.fillStyle = '#8aa0b2';
@@ -187,7 +181,7 @@ function draw() {
 }
 
 function describeMotor(name, v) {
-  if (name === 'thrust') return `${Math.round((v + 1) * 50)}% power`;
+  if (name === 'thrust') return brain.power > 0.005 ? `${Math.round(brain.power * 100)}% power` : 'drifting';
   if (name === 'yaw') return Math.abs(v) < 0.05 ? 'straight' : v > 0 ? 'turning right' : 'turning left';
   if (name === 'pitch') return Math.abs(v) < 0.05 ? 'level' : v > 0 ? 'nosing up' : 'nosing down';
   return v.toFixed(2);
@@ -220,10 +214,7 @@ function hitTest(mx, my) {
       const col = Math.floor((mx - gr.x) / g.cs), rowFromTop = Math.floor((my - gr.y) / g.cs);
       const row = L.rays_v - 1 - rowFromTop, i = c * g.K + row * L.rays_h + col;
       const v = brain.inputs[i];
-      const reading = L.channels[c] === 'size'
-        ? (v === 0 ? 'nothing, or my size' : v >= 0.999 ? 'rock, wall, floor or surface'
-          : `${Math.pow(2, 2 * Math.atanh(v)).toFixed(2)}× my mass`)
-        : `closeness ${v.toFixed(2)}`;
+      const reading = v > 0 ? `${Math.round(10 * v / (1 - v))}% of the light blocked` : 'open water';
       return `<b>${L.channels[c]}</b> sensor, column ${col + 1}/${L.rays_h}, row ${row + 1}/${L.rays_v} (1 = lowest)<br>${reading}`;
     }
   }

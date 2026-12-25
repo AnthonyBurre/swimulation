@@ -46,7 +46,8 @@ Seed 1:
 
 ## What evolved
 
-Four runs of 150,000 ticks, two under each feeding rule:
+Four runs of 150,000 ticks, two under each feeding rule. They, and the drawings above, are from an
+earlier version of the world, with an easier eye and one kind of plankton:
 
 - **Bodies follow the food.** On plankton only, swimmers shrank to about 0.75 of their
   starting mass. When they could eat each other, they grew to about 1.7.
@@ -75,11 +76,11 @@ uv run python -m sim.specimens runs/eco.npz --per-run 2 --out-dir runs/cards
 
 ## How it works
 
-- **Senses:** a 7×3 grid of vision cones, each reporting how close the nearest thing is
-  and how big it looks, plus energy, speed, pitch, altitude and climb. Nothing is
-  labelled as food.
+- **Senses:** a 7×3 grid of vision cones, each reporting only how dark a
+  shadow falls on it, plus energy, speed, pitch, altitude and climb. Food and other swimmers are
+  just shadows.
 - **Brain:** a small recurrent network that drives thrust, yaw and pitch. Every neuron
-  and connection costs energy.
+  that fires costs energy.
 - **Genes:** the wiring, body size, and an eye that trades a wide view for a long one.
   Children inherit a mutated copy.
 

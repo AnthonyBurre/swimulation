@@ -37,16 +37,13 @@ class GenomeBank:
         self.eta = np.zeros(capacity, np.float32)   # learning-rate gene (used if plasticity is on)
         self.cap = np.zeros(capacity, np.float32)   # energy-capacity gene (fat storage -> body size)
         self.eye = np.ones(capacity, np.float32)    # eye gene: field of view and cone width (focal length)
+        self.think = np.ones(capacity, np.float32)  # thinking-rate gene: ticks per thought, rounded when used
         size = sum(int(np.prod(s)) for s in self.shapes.values())
         self._proj = np.random.default_rng(seed + 12345).normal(size=(size, 2)).astype(np.float32)
 
     # ---------------------------------------------------------------- helpers
     def allowed(self, k):
-        if k == "hh":
-            return self.cfg.recurrent
-        if k == "io":
-            return self.cfg.direct_io
-        return True
+        return k != "io" or self.cfg.direct_io
 
     def _valid(self, k, i):
         """Where connections may exist in slot i, given which neurons exist."""
@@ -72,10 +69,12 @@ class GenomeBank:
         n, c, H = idx.size, self.cfg, self.H
         if n == 0:
             return
-        k_on = min(c.init_hidden, H)
+        most = min(c.init_hidden, H)
+        fewest = min(c.init_hidden_min, most)
+        k_on = rng.integers(fewest, most + 1, n) if fewest < most else np.full(n, most)
         order = rng.random((n, H)).argsort(axis=1)
         neuron = np.zeros((n, H), bool)
-        neuron[np.arange(n)[:, None], order[:, :k_on]] = True
+        np.put_along_axis(neuron, order, np.arange(H) < k_on[:, None], axis=1)
         self.neuron[idx] = neuron
         for k, s in self.shapes.items():
             M = (rng.random((n, *s)) < c.init_density) & self.allowed(k)
@@ -89,16 +88,19 @@ class GenomeBank:
             self.W[k][idx] = rng.normal(0, self._scale(k), (n, *s)) * M
         self.b_h[idx] = 0
         self.b_o[idx] = 0
+        self.b_o[idx, 0] = c.swim_urge          # motor 0 is thrust
         self.eta[idx] = rng.normal(0, 1, n) if c.plasticity != "none" else 0
         self.cap[idx] = cap
         self.eye[idx] = 1.0
+        # evenly spread on a log scale: 1 to 2 ticks is as big a step as 8 to 16
+        self.think[idx] = c.think_max ** rng.random(n) if c.think_max > 1 else 1.0
 
     def inherit(self, children, parents, m: MutationConfig, rng, cap_range=(50.0, 1500.0), eye_range=(0.25, 2.5)):
         """Copy parents' genomes into child slots, then mutate them."""
         for k in MATRICES:
             self.W[k][children] = self.W[k][parents]
             self.M[k][children] = self.M[k][parents]
-        for arr in (self.b_h, self.b_o, self.neuron, self.eta, self.cap, self.eye):
+        for arr in (self.b_h, self.b_o, self.neuron, self.eta, self.cap, self.eye, self.think):
             arr[children] = arr[parents]
         self.mutate(np.asarray(children, np.int64), m, rng, cap_range, eye_range)
 
@@ -123,6 +125,9 @@ class GenomeBank:
         if m.eye_sigma > 0:   # multiplicative too: halving and doubling the view are equally likely
             self.eye[idx] *= np.exp(rng.normal(0, m.eye_sigma, idx.size)).astype(np.float32)
         self.eye[idx] = np.clip(self.eye[idx], *eye_range)
+        if self.cfg.think_max > 1:
+            self.think[idx] *= np.exp(rng.normal(0, m.think_sigma, idx.size)).astype(np.float32)
+            self.think[idx] = np.clip(self.think[idx], 1, self.cfg.think_max)
         for i in idx:
             if rng.random() < m.add_neuron:
                 self._add_neuron(i, rng)
@@ -204,7 +209,7 @@ class GenomeBank:
         d = {f"W_{k}": self.W[k][idx] for k in MATRICES}
         d.update({f"M_{k}": self.M[k][idx] for k in MATRICES})
         d.update(b_h=self.b_h[idx], b_o=self.b_o[idx], neuron=self.neuron[idx], eta=self.eta[idx],
-                 cap=self.cap[idx], eye=self.eye[idx])
+                 cap=self.cap[idx], eye=self.eye[idx], think=self.think[idx])
         return d
 
     def load(self, idx, d, default_cap=400.0):
@@ -215,3 +220,4 @@ class GenomeBank:
         self.neuron[idx], self.eta[idx] = d["neuron"], d["eta"]
         self.cap[idx] = d["cap"] if "cap" in d else default_cap   # saves from before the capacity gene
         self.eye[idx] = d["eye"] if "eye" in d else 1.0
+        self.think[idx] = d["think"] if "think" in d else 1.0

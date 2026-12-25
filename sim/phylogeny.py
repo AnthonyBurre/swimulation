@@ -77,7 +77,7 @@ def family_tree(lineage, alive_uids, now, species_of=None, max_dead=8, samples=2
                 the living
         mrca    (tick, generations below its founder) of the last common ancestor of all living,
                 or None if they descend from more than one founder
-        bands   the population view, or None if deaths weren't recorded: dict(ticks, rows) where
+        bands   the population view: dict(ticks, rows) where
                 rows is a list of dict(kind, species, counts, ...) in stacking order; kind is
                 "stock", "species", "extinct" (with y0, y1, peak, peak_tick, members (uids), and anchor: the tree node
                 whose branch it split from, None for a newcomer's line) or "lost": newcomers whose
@@ -167,11 +167,9 @@ def family_tree(lineage, alive_uids, now, species_of=None, max_dead=8, samples=2
 
 
 def population(lin, on, alive, key, nodes, now, max_dead, samples):
-    """Everyone alive at each tick, by band (see the module notes). None without death records."""
+    """Everyone alive at each tick, by band (see the module notes)."""
     parent, tick, died = lin[:, PARENT], lin[:, TICK], lin[:, DIED]
     n = len(lin)
-    if ((died < 0) & ~alive).any():
-        return None                              # someone's death wasn't recorded: can't count
 
     # the band of each ancestor of the living: its species, or the common stock
     below = np.full(n, -1)                       # nearest key node at or below, along its chain

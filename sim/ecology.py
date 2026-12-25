@@ -8,8 +8,9 @@ Each tick:
 
 There is no fitness function and there are no generations. A swimmer with
 enough energy (and old enough) gives part of it to a child whose genome is a
-mutated copy of its own (genome.py). Running a brain costs energy per neuron
-and per connection, so network size is under selection too.
+mutated copy of its own (genome.py). Thinking costs energy per neuron
+that fires (ecology.fire_cost), and hidden neurons add mass, so network size and
+thinking rate are under selection too.
 
 Body mass = lean body + fat storage (the energy-capacity gene) + brain (hidden
 neurons), relative to a standard newcomer. Mass sets size, metabolism, speed,
@@ -19,7 +20,6 @@ field of view, cone width and sight range (senses.py).
 
 import json
 import secrets
-from pathlib import Path
 
 import numpy as np
 
@@ -125,11 +125,10 @@ class Ecosystem:
     def step(self):
         w, e = self.world, self.cfg.ecology
         self._update_mass()
-        obs = self.senses.observe(w)
+        obs = self.senses.observe(w, self.brains.due(w.alive))
         motors = self.brains.think(obs, w.alive)
-        upkeep = e.neuron_cost * self.n_neurons + e.connection_cost * self.n_conns
         was = w.alive.copy()
-        ate, starved = w.step(motors, upkeep)
+        ate, starved = w.step(motors, e.fire_cost * self.brains.fired)
         old = w.alive & (w.age > e.max_age)
         w.kill(old)
         gone = np.flatnonzero(was & ~w.alive)             # before births reuse the slots
@@ -179,9 +178,16 @@ class Ecosystem:
                       "energy capacity (mean)": round(float(w.cap[al].mean())),
                       "eye gene (mean / range)": f"{self.senses.eye[al].mean():.2f} / "
                                                  f"{self.senses.eye[al].min():.2f}–{self.senses.eye[al].max():.2f}"})
+            if self.cfg.brain.think_max > 1:
+                iv = self.brains.interval[al]
+                s["ticks per thought (mean / range)"] = f"{iv.mean():.1f} / {iv.min()}–{iv.max()}"
             if self.cfg.brain.plasticity != "none":
                 s["learning rate (mean)"] = round(float(self.brains.eta[al].mean()), 4)
         s["plankton available"] = int(w.food_active.sum())
+        s["time of day"] = f"{(w.tick / w.cfg.day_length) % 1:.0%} past dawn, light {w.light():.2f}"
+        s["algae / animals"] = f"{int((w.food_active & ~w.animal).sum())} / {int((w.food_active & w.animal).sum())}"
+        if w.cfg.day_rise:
+            s["energy now (algae / animals)"] = f"{w.day_worth(False):.2f}× / {w.day_worth(True):.2f}×"
         return s
 
     def chart(self):
@@ -203,11 +209,14 @@ class Ecosystem:
                 "age": int(w.age[i]), "food": int(w.food_eaten[i]), "offspring": int(self.offspring[i]),
                 "depth": round(float(w.surface - w.pos[i, 1]), 1),
                 "speed": round(float(np.linalg.norm(w.vel[i])), 2),
+                "interval": int(self.brains.interval[i]),
                 "neurons": int(self.n_neurons[i]), "connections": int(self.n_conns[i]),
                 **self.senses.rays(w, i)}
 
     def inspect(self, i, weights=True):
-        return self.brains.inspect(i, weights)
+        d = self.brains.inspect(i, weights)
+        d["power"] = round(float(self.world.power(self.brains.out[i, 0])), 3)      # share of full thrust
+        return d
 
     def lineage(self):
         """Every individual born so far (newcomers too, parent -1), one row each, in uid order.
@@ -237,27 +246,23 @@ class Ecosystem:
         eco = cls.__new__(cls)
         saved = json.loads(str(d["config"]))
         cfg = from_dict(saved)
-        if "food_mass" not in saved.get("senses", {}):
-            raise SystemExit(f"{path} was saved before the two-channel retina (closeness + size) and its "
-                             "brains are wired for the old sensor layout, so it can't be loaded")
         cfg.ecology.initial = 0
-        eco.__init__(cfg, str(d["name"]) if "name" in d.files else Path(path).stem)
+        old = f"{path} was saved with an older eye and its brains are wired for that, so it can't be loaded"
+        if "name" not in d.files:
+            raise SystemExit(old)
+        eco.__init__(cfg, str(d["name"]))
+        if d["W_ih"].shape[1] != eco.senses.dim:
+            raise SystemExit(old)
         n = min(len(d["neuron"]), eco.world.N)
         idx = np.arange(n)
-        eco.genomes.load(idx, {k: d[k][:n] for k in d.files if k not in EXTRA}, cfg.world.max_energy)
+        genes = {k: d[k][:n] for k in d.files if k not in EXTRA}
+        eco.genomes.load(idx, genes, cfg.world.max_energy)
         eco.world.spawn(idx)
-        if "tick" in d.files:           # older saves didn't record how long they had run
-            eco.world.tick = int(d["tick"])
-        if "lineage" in d.files:        # carry on the family history where it left off
-            eco._register(idx, record=False)
-            eco.uid[idx] = d["uid"][:n]
-            lin = d["lineage"]
-            if lin.shape[1] < len(LINEAGE):       # saved before deaths were recorded: unknown
-                lin = np.hstack([lin, np.full((len(lin), len(LINEAGE) - lin.shape[1]), -1)])
-            eco.parent_uid[idx] = lin[eco.uid[idx], 1]
-            eco.next_uid = int(d["next_uid"])
-            eco._lineage = [lin]
-        else:                           # older saves: the loaded swimmers become the founders
-            eco._register(idx)
+        eco.world.tick = int(d["tick"])
+        eco._register(idx, record=False)        # carry on the family history where it left off
+        eco.uid[idx] = d["uid"][:n]
+        eco.parent_uid[idx] = d["lineage"][eco.uid[idx], 1]
+        eco.next_uid = int(d["next_uid"])
+        eco._lineage = [d["lineage"]]
         eco.generation[idx] = d["generation"][:n]
         return eco
